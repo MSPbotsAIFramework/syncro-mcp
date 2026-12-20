@@ -182,7 +182,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool("syncro_tickets_add_comment", client_factory, action)
 
-    @mcp.tool(annotations=READ_ONLY, meta={"category": "tickets", "tags": ["comments"], "requiresExplicitGrant": False})
+    @mcp.tool(annotations=READ_ONLY.model_copy(update={"destructiveHint": False}), meta={"category": "tickets", "tags": ["comments"], "requiresExplicitGrant": False})
     async def syncro_tickets_list_comments(
         ticket_id: Annotated[int, Field(strict=True, ge=1, le=9007199254740991)],
         page: Page = None,

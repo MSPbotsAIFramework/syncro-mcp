@@ -168,7 +168,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
                 output.append({"id": row["id"]} | fields)
         return output
 
-    @mcp.tool(annotations=READ_ONLY, meta={"category": "customers", "tags": ["latest"], "requiresExplicitGrant": False})
+    @mcp.tool(annotations=READ_ONLY.model_copy(update={"destructiveHint": False}), meta={"category": "customers", "tags": ["latest"], "requiresExplicitGrant": False})
     async def syncro_customers_latest(page: Page = None, per_page: PerPage = None) -> str:
         """Return the latest customer summary if visible on the specified unfiltered list page."""
 
@@ -180,7 +180,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool("syncro_customers_latest", client_factory, action)
 
-    @mcp.tool(annotations=READ_ONLY, meta={"category": "customers", "tags": ["autocomplete"], "requiresExplicitGrant": False})
+    @mcp.tool(annotations=READ_ONLY.model_copy(update={"destructiveHint": False}), meta={"category": "customers", "tags": ["autocomplete"], "requiresExplicitGrant": False})
     async def syncro_customers_autocomplete(
         query: Annotated[str, Field(min_length=1, max_length=254)], page: Page = None, per_page: PerPage = None,
     ) -> str:
