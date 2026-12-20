@@ -18,6 +18,7 @@ from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
+from .._json import MAX_CHARS, compact as encode
 from ..api_client import SyncroClient
 from ._common import (
     READ_ONLY,
@@ -134,3 +135,60 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
             return payload.get("customer", payload) if isinstance(payload, dict) else payload
 
         return await run_tool("syncro_customers_create", client_factory, action)
+
+    async def checked_customers(client: SyncroClient, term: str | None, page: int | None, size: int | None) -> list:
+        params = {"query": term} if term else {}
+        source = await list_page(client, "customers", "customers", params, page, size, None)
+        if len(encode(source)) > MAX_CHARS:
+            raise ValueError("Reduce per_page for a complete list page.")
+        visible = {
+            r["id"]: r for r in source["customers"]
+            if isinstance(r, dict) and type(r.get("id")) is int and 0 < r["id"] <= 9007199254740991
+        }
+        if not visible:
+            return []
+        if term:
+            payload = await client.get("customers/autocomplete", params)
+            rows = payload.get("customers") if isinstance(payload, dict) else None
+        else:
+            payload = await client.get("customers/latest")
+            rows = [payload.get("customer")] if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            raise ValueError("Unexpected customer response.")
+        output = []
+        for row in rows:
+            if not isinstance(row, dict) or type(row.get("id")) is not int or row["id"] not in visible:
+                continue
+            reference = visible[row["id"]]
+            fields = {
+                key: row[key] for key in ("fullname", "business_name", "created_at")
+                if isinstance(row.get(key), str) and row[key] == reference.get(key)
+            }
+            if fields:
+                output.append({"id": row["id"]} | fields)
+        return output
+
+    @mcp.tool(annotations=READ_ONLY, meta={"category": "customers", "tags": ["latest"], "requiresExplicitGrant": False})
+    async def syncro_customers_latest(page: Page = None, per_page: PerPage = None) -> str:
+        """Return the latest customer summary if visible on the specified unfiltered list page."""
+
+        async def action(client: SyncroClient) -> dict:
+            rows = await checked_customers(client, None, page, per_page)
+            if not rows:
+                raise ValueError("Latest customer not visible on this page.")
+            return rows[0]
+
+        return await run_tool("syncro_customers_latest", client_factory, action)
+
+    @mcp.tool(annotations=READ_ONLY, meta={"category": "customers", "tags": ["autocomplete"], "requiresExplicitGrant": False})
+    async def syncro_customers_autocomplete(
+        query: Annotated[str, Field(min_length=1, max_length=254)], page: Page = None, per_page: PerPage = None,
+    ) -> str:
+        """Suggest customers matching the same query on an existing list page."""
+
+        async def action(client: SyncroClient) -> list:
+            if not query.strip():
+                raise ValueError("Specify a customer query.")
+            return await checked_customers(client, query.strip(), page, per_page)
+
+        return await run_tool("syncro_customers_autocomplete", client_factory, action)

@@ -409,3 +409,41 @@ async def test_other_server_side_filters_page_completely(monkeypatch):
     invoices = [_big(i, customer_id=7 if i % 5 == 0 else 8) for i in range(1, 101)]
     seen = await _follow(monkeypatch, "syncro_invoices_list", "invoices", _syncro("invoices", invoices, 25), {"customer_id": 7, "per_page": 4})
     assert seen == [i for i in range(1, 101) if i % 5 == 0]
+
+
+@pytest.mark.parametrize("mode", ["latest", "autocomplete"])
+@pytest.mark.parametrize("case", ["ok", "hidden", "changed", "oversize"])
+async def test_bound_customer(monkeypatch, mode, case):
+    row = {"id": 8, "fullname": "example", "secret": "x" * (21000 if case == "oversize" else 2)}
+    detail = dict(row, id=9 if case == "hidden" else 8, fullname="other" if case == "changed" else "example")
+    term = {"query": "A&B"} if mode == "autocomplete" else {}
+    rec = Recorder({"GET customers": _pages("customers", [[row]]),
+                    f"GET customers/{mode}": {"customers": [detail]} if term else {"customer": detail}})
+    res = await _call(monkeypatch, rec, "syncro_customers_" + mode, term)
+    if case == "ok":
+        expected = {"id": 8, "fullname": "example"}
+        assert res == ([expected] if term else expected)
+    elif case == "oversize" or not term:
+        assert res["error"]["code"] == "invalid_argument"
+    else:
+        assert res == []
+    if case == "oversize":
+        assert rec.requests and all(req.url.path == "/api/v1/customers" for req in rec.requests)
+    else:
+        assert dict(rec.requests[-1].url.params) == term
+
+
+@pytest.mark.parametrize("case", ["ok", "other", "private", "changed", "oversize", "rich"])
+async def test_visible_comments(monkeypatch, case):
+    row = {"id": 4, "ticket_id": 7, "hidden": case == "private", "body": "plain", "extra": "x" * (21000 if case == "oversize" else 2)}
+    item = dict(row, is_rich_text=case == "rich", ticket_id=8 if case == "other" else 7, body="new" if case == "changed" else "plain")
+    rec = Recorder({"GET tickets/7": {"ticket": {"id": 7, "comments": [row]}}, "GET tickets/7/comments": {"comments": [item]}})
+    res = await _call(monkeypatch, rec, "syncro_tickets_list_comments", {"ticket_id": 7, "page": 2, "per_page": 5})
+    if case == "oversize":
+        assert res["error"]["code"] == "invalid_argument"
+    else:
+        assert res == ([{"id": 4, "body": "plain"}] if case == "ok" else [])
+    if case in ("private", "oversize"):
+        assert len(rec.requests) == 1
+    else:
+        assert dict(rec.requests[-1].url.params) == {"page": "2", "per_page": "5", "comment_format": "plaintext"}
