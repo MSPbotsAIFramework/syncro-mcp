@@ -25,11 +25,11 @@ from ._common import LOCAL, READ_ONLY, ClientFactory, run_tool
 DOMAINS: dict[str, tuple[str, list[str]]] = {
     "customers": (
         "Customer accounts: list, get, search, create.",
-        ["syncro_customers_list", "syncro_customers_get", "syncro_customers_autocomplete", "syncro_customers_latest", "syncro_customers_search", "syncro_customers_create"],
+        ["syncro_customers_list", "syncro_customers_get", "syncro_customers_latest", "syncro_customers_search", "syncro_customers_create"],
     ),
     "tickets": (
         "Support tickets: list, get with comments, create, update, add comments.",
-        ["syncro_tickets_list", "syncro_tickets_get", "syncro_tickets_list_comments", "syncro_tickets_create", "syncro_tickets_update", "syncro_tickets_add_comment"],
+        ["syncro_tickets_list", "syncro_tickets_get", "syncro_tickets_create", "syncro_tickets_update", "syncro_tickets_add_comment"],
     ),
     "assets": ("Managed assets (devices): list, get, search.", ["syncro_assets_list", "syncro_assets_get", "syncro_assets_search"]),
     "contacts": ("Customer contacts: list, get, create.", ["syncro_contacts_list", "syncro_contacts_get", "syncro_contacts_create"]),

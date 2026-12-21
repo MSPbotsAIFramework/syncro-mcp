@@ -25,8 +25,6 @@ from syncro_mcp.server import INSTRUCTIONS, create_mcp_server
 # depend on them. Changing this snapshot is a breaking change.
 EXPECTED_TOOLS: dict[str, set[str]] = {
     "syncro_customers_latest": set(),
-    "syncro_customers_autocomplete": {"query"},
-    "syncro_tickets_list_comments": {"ticket_id"},
     "syncro_navigate": {"domain"},
     "syncro_status": set(),
     "syncro_customers_list": set(),

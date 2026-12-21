@@ -124,14 +124,12 @@ pages read.
 | `syncro_navigate` | Describe the tools of one area (changes nothing) | **domain** (`customers`, `tickets`, `assets`, `contacts`, `invoices`) |
 | `syncro_status` | Check the connection: subdomain, API user and permissions | - |
 | `syncro_customers_list` | List customers with contact details | query, business_name, email, phone, include_disabled, page, per_page, offset |
-| `syncro_customers_autocomplete` | Matching visible customer summaries | **query**, page, per_page |
 | `syncro_customers_latest` | Latest customer if visible on the selected page | page, per_page |
 | `syncro_customers_get` | One customer with addresses, contacts and properties | **customer_id** |
 | `syncro_customers_search` | Find customers by name, business, email or phone | **query**, limit |
 | `syncro_customers_create` | Create a customer (**write**) | business_name, firstname, lastname, email, phone, mobile, address, address_2, city, state, zip, notes |
 | `syncro_tickets_list` | List tickets | customer_id, contact_id, status, user_id, problem_type*, resolved*, query, since, page, per_page, offset |
 | `syncro_tickets_get` | One ticket with its comments | **ticket_id** |
-| `syncro_tickets_list_comments` | Visible public plain-text comments | **ticket_id**, page, per_page |
 | `syncro_tickets_create` | Create a ticket, optionally with a first comment (**write**) | **customer_id**, **subject**, problem_type, status, contact_id, user_id, due_date, comment_body, comment_subject |
 | `syncro_tickets_update` | Change subject, problem type, status, technician or due date (**write**) | **ticket_id**, subject, problem_type, status, user_id, due_date |
 | `syncro_tickets_add_comment` | Add a comment; public comments may email the customer (**write**) | **ticket_id**, **body**, subject, hidden, do_not_email |

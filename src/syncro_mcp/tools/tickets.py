@@ -18,7 +18,6 @@ from typing import Annotated, Any
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
-from .._json import MAX_CHARS, compact as encode
 from ..api_client import SyncroClient
 from ._common import (
     READ_ONLY,
@@ -181,40 +180,3 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
             return payload.get("comment", payload) if isinstance(payload, dict) else payload
 
         return await run_tool("syncro_tickets_add_comment", client_factory, action)
-
-    @mcp.tool(annotations=READ_ONLY.model_copy(update={"destructiveHint": False}), meta={"category": "tickets", "tags": ["comments"], "requiresExplicitGrant": False})
-    async def syncro_tickets_list_comments(
-        ticket_id: Annotated[int, Field(strict=True, ge=1, le=9007199254740991)],
-        page: Page = None,
-        per_page: PerPage = None,
-    ) -> str:
-        """List IDs of visible public comments on this ticket without returning message content."""
-
-        async def action(client: SyncroClient) -> list:
-            path = f"tickets/{ticket_id}"
-            ticket = _ticket(await client.get(path))
-            if (not isinstance(ticket, dict) or type(ticket.get("id")) is not int or ticket["id"] != ticket_id
-                    or not isinstance(ticket.get("comments"), list) or len(encode(ticket)) > MAX_CHARS):
-                raise ValueError("Complete ticket comments unavailable.")
-
-            def allowed(row: Any) -> bool:
-                return (isinstance(row, dict) and type(row.get("id")) is int and 0 < row["id"] <= 9007199254740991
-                        and type(row.get("ticket_id")) is int and row["ticket_id"] == ticket_id and row.get("hidden") is False)
-
-            visible = {r["id"]: r for r in ticket["comments"] if allowed(r)}
-            if not visible:
-                return []
-            params = compact({"page": page, "per_page": per_page, "comment_format": "plaintext"})
-            payload = await client.get(f"{path}/comments", params)
-            if not isinstance(payload, dict) or not isinstance(payload.get("comments"), list):
-                raise ValueError("Unexpected comment response.")
-            result = []
-            for row in payload["comments"]:
-                if not allowed(row) or row["id"] not in visible or row.get("is_rich_text") is not False:
-                    continue
-                ref = visible[row["id"]]
-                if type(row.get("body")) is str and row["body"] == ref.get("body"):
-                    result.append({"id": row["id"], "ticket_id": ticket_id})
-            return result
-
-        return await run_tool("syncro_tickets_list_comments", client_factory, action)

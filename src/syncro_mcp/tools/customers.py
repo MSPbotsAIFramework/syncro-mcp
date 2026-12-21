@@ -136,8 +136,8 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
 
         return await run_tool("syncro_customers_create", client_factory, action)
 
-    async def checked_customers(client: SyncroClient, term: str | None, page: int | None, size: int | None) -> list:
-        params = {"query": term} if term else {}
+    async def checked_customers(client: SyncroClient, page: int | None, size: int | None) -> list:
+        params = {}
         source = await list_page(client, "customers", "customers", params, page, size, None)
         if len(encode(source)) > MAX_CHARS:
             raise ValueError("Reduce per_page for a complete list page.")
@@ -147,12 +147,8 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         }
         if not visible:
             return []
-        if term:
-            payload = await client.get("customers/autocomplete", params)
-            rows = payload.get("customers") if isinstance(payload, dict) else None
-        else:
-            payload = await client.get("customers/latest")
-            rows = [payload.get("customer")] if isinstance(payload, dict) else None
+        payload = await client.get("customers/latest")
+        rows = [payload.get("customer")] if isinstance(payload, dict) else None
         if not isinstance(rows, list):
             raise ValueError("Unexpected customer response.")
         output = []
@@ -173,22 +169,9 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         """Return the latest customer summary if visible on the specified unfiltered list page."""
 
         async def action(client: SyncroClient) -> dict:
-            rows = await checked_customers(client, None, page, per_page)
+            rows = await checked_customers(client, page, per_page)
             if not rows:
                 raise ValueError("Latest customer not visible on this page.")
             return rows[0]
 
         return await run_tool("syncro_customers_latest", client_factory, action)
-
-    @mcp.tool(annotations=READ_ONLY.model_copy(update={"destructiveHint": False}), meta={"category": "customers", "tags": ["autocomplete"], "requiresExplicitGrant": False})
-    async def syncro_customers_autocomplete(
-        query: Annotated[str, Field(min_length=1, max_length=254)], page: Page = None, per_page: PerPage = None,
-    ) -> str:
-        """Suggest customers matching the same query on an existing list page."""
-
-        async def action(client: SyncroClient) -> list:
-            if not query.strip():
-                raise ValueError("Specify a customer query.")
-            return await checked_customers(client, query.strip(), page, per_page)
-
-        return await run_tool("syncro_customers_autocomplete", client_factory, action)

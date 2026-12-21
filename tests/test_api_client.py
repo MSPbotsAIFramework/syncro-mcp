@@ -411,7 +411,7 @@ async def test_other_server_side_filters_page_completely(monkeypatch):
     assert seen == [i for i in range(1, 101) if i % 5 == 0]
 
 
-@pytest.mark.parametrize("mode", ["latest", "autocomplete"])
+@pytest.mark.parametrize("mode", ["latest"])
 @pytest.mark.parametrize("case", ["ok", "hidden", "changed", "oversize"])
 async def test_bound_customer(monkeypatch, mode, case):
     row = {"id": 8, "fullname": "example", "secret": "x" * (21000 if case == "oversize" else 2)}
@@ -431,19 +431,3 @@ async def test_bound_customer(monkeypatch, mode, case):
         assert rec.requests and all(req.url.path == "/api/v1/customers" for req in rec.requests)
     else:
         assert dict(rec.requests[-1].url.params) == term
-
-
-@pytest.mark.parametrize("case", ["ok", "other", "private", "changed", "oversize", "rich"])
-async def test_visible_comments(monkeypatch, case):
-    row = {"id": 4, "ticket_id": 7, "hidden": case == "private", "body": "plain", "extra": "x" * (21000 if case == "oversize" else 2)}
-    item = dict(row, is_rich_text=case == "rich", ticket_id=8 if case == "other" else 7, body="new" if case == "changed" else "plain")
-    rec = Recorder({"GET tickets/7": {"ticket": {"id": 7, "comments": [row]}}, "GET tickets/7/comments": {"comments": [item]}})
-    res = await _call(monkeypatch, rec, "syncro_tickets_list_comments", {"ticket_id": 7, "page": 2, "per_page": 5})
-    if case == "oversize":
-        assert res["error"]["code"] == "invalid_argument"
-    else:
-        assert res == ([{"id": 4, "ticket_id": 7}] if case == "ok" else [])
-    if case in ("private", "oversize"):
-        assert len(rec.requests) == 1
-    else:
-        assert dict(rec.requests[-1].url.params) == {"page": "2", "per_page": "5", "comment_format": "plaintext"}
