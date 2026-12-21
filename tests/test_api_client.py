@@ -442,7 +442,7 @@ async def test_visible_comments(monkeypatch, case):
     if case == "oversize":
         assert res["error"]["code"] == "invalid_argument"
     else:
-        assert res == ([{"id": 4, "body": "plain"}] if case == "ok" else [])
+        assert res == ([{"id": 4, "ticket_id": 7}] if case == "ok" else [])
     if case in ("private", "oversize"):
         assert len(rec.requests) == 1
     else:

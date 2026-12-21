@@ -188,7 +188,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
         page: Page = None,
         per_page: PerPage = None,
     ) -> str:
-        """Read a page of public plain-text comments already visible on the ticket."""
+        """List IDs of visible public comments on this ticket without returning message content."""
 
         async def action(client: SyncroClient) -> list:
             path = f"tickets/{ticket_id}"
@@ -214,7 +214,7 @@ def register(mcp: FastMCP, client_factory: ClientFactory) -> None:
                     continue
                 ref = visible[row["id"]]
                 if type(row.get("body")) is str and row["body"] == ref.get("body"):
-                    result.append({"id": row["id"], "body": row["body"]})
+                    result.append({"id": row["id"], "ticket_id": ticket_id})
             return result
 
         return await run_tool("syncro_tickets_list_comments", client_factory, action)
