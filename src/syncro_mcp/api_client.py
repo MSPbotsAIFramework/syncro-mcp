@@ -125,12 +125,25 @@ class SyncroClient:
     async def put(self, path: str, body: Any) -> Any:
         return await self.request("PUT", path, body=body)
 
-    async def request(self, method: str, path: str, params: dict[str, Any] | None = None, body: Any = None) -> Any:
+    async def request(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        body: Any = None,
+        *,
+        json_body: Any = None,
+        headers: dict[str, str] | None = None,
+        **_unused: Any,
+    ) -> Any:
+        """Generic call; spec-generated tools pass json_body and the spec path ("/customers")."""
+        if json_body is not None and body is None:
+            body = json_body
         url = f"{self.base_url}/{path.strip('/')}"
         query = {k: _param_value(v) for k, v in (params or {}).items() if v is not None}
         # Bearer header rather than the api_key query parameter keeps the key
         # out of URLs and access logs.
-        headers = {"Authorization": f"Bearer {self._credentials.api_key}", "Accept": "application/json"}
+        headers = {**(headers or {}), "Authorization": f"Bearer {self._credentials.api_key}", "Accept": "application/json"}
         started = time.monotonic()
         attempt = 0
         while True:
