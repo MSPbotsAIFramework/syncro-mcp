@@ -65,6 +65,9 @@ def tools():
 
 
 def test_tool_names_are_stable(tools):
+    from syncro_mcp.tools.generated_ops import OPS
+
+    assert not (set(tools) & {o["name"] for o in OPS}), "generated tools must be default-off"
     assert set(tools) == set(EXPECTED_TOOLS)
 
 

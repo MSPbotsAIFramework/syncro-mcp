@@ -14,6 +14,7 @@
 """Async client for the Syncro REST API (v1)."""
 
 import asyncio
+import base64
 import logging
 import time
 from dataclasses import dataclass
@@ -84,15 +85,39 @@ def classify_status(status_code: int) -> tuple[str, bool]:
     return "upstream_error", True
 
 
+# A write that failed this way never reached the vendor; any other failure without an answer may have.
+_NOT_SENT = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
 class SyncroError(Exception):
-    def __init__(self, status_code: int, message: str):
+    """``write`` marks a failed change: it is never reported as retryable, except a 429 (nothing was done)."""
+
+    def __init__(self, status_code: int, message: str, *, write: bool = False):
         self.status_code = status_code
         self.message = message
+        self.write = write
         super().__init__(f"Syncro API error {status_code}: {message}")
 
     def to_envelope(self) -> str:
         code, retryable = classify_status(self.status_code)
+        if self.write and self.status_code != 429:
+            retryable = False
         return error_envelope(code, self.message, retryable)
+
+
+def _write_error(status_code: int, *, sent: bool = True, detail: str = "") -> SyncroError:
+    """The error for a change that got no clear answer. It is sent once and never again."""
+    if not sent:
+        return SyncroError(0, "Could not connect to Syncro. The request was not sent.", write=True)
+    what = f"Syncro answered HTTP {status_code}" if status_code else "Syncro did not answer"
+    if detail:
+        what += f" ({detail[:300]})"
+    return SyncroError(
+        status_code,
+        f"Result unknown: {what}. The change may already have been carried out. "
+        "Check in Syncro first; do not run it again before that.",
+        write=True,
+    )
 
 
 @dataclass(frozen=True)
@@ -125,24 +150,51 @@ class SyncroClient:
     async def put(self, path: str, body: Any) -> Any:
         return await self.request("PUT", path, body=body)
 
-    async def request(self, method: str, path: str, params: dict[str, Any] | None = None, body: Any = None) -> Any:
+    async def request(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        body: Any = None,
+        *,
+        json_body: Any = None,
+        multipart_body: dict[str, Any] | None = None,
+        strict_write: bool = False,
+        headers: dict[str, str] | None = None,
+        **_unused: Any,
+    ) -> Any:
+        """Generic call; spec-generated tools pass json_body and the spec path ("/customers").
+
+        A change (anything but GET) is sent once: it is never re-sent, not even after a 429.
+        strict_write (generated tools) also treats an empty or non-JSON answer to a change as result unknown.
+        """
+        if json_body is not None and body is None:
+            body = json_body
+        write = method != "GET"
+        files = _multipart_files(multipart_body) if multipart_body is not None else None
         url = f"{self.base_url}/{path.strip('/')}"
         query = {k: _param_value(v) for k, v in (params or {}).items() if v is not None}
         # Bearer header rather than the api_key query parameter keeps the key
         # out of URLs and access logs.
-        headers = {"Authorization": f"Bearer {self._credentials.api_key}", "Accept": "application/json"}
+        headers = {**(headers or {}), "Authorization": f"Bearer {self._credentials.api_key}", "Accept": "application/json"}
         started = time.monotonic()
         attempt = 0
         while True:
             t0 = time.monotonic()
             resp: httpx.Response | None = None
             error: SyncroError | None = None
+            exc: Exception | None = None
             try:
-                resp = await self._client().request(method, url, params=query, json=body, headers=headers)
+                if files is not None:
+                    resp = await self._client().request(method, url, params=query, files=files, headers=headers, follow_redirects=False)
+                else:
+                    resp = await self._client().request(method, url, params=query, json=body, headers=headers, follow_redirects=False)
                 status = resp.status_code
-            except httpx.TimeoutException:
+            except httpx.TimeoutException as e:
+                exc = e
                 status, error = 0, SyncroError(0, f"Timed out calling Syncro ({method} {path})")
             except httpx.RequestError as e:
+                exc = e
                 status = 0
                 error = SyncroError(0, f"Network error calling Syncro ({method} {path}): {type(e).__name__}")
 
@@ -151,9 +203,9 @@ class SyncroClient:
                 method, path, status, (time.monotonic() - t0) * 1000, attempt,
             )
 
-            # 429 is refused before processing, so any method may retry it; other
-            # failures are retried only for reads, so a write never runs twice.
-            retryable = status == 429 or (method == "GET" and (status == 0 or status >= 500))
+            # Only reads are retried. A write is sent once: after a timeout or a 5xx Syncro may already have done it,
+            # and a 429 is reported so the caller decides.
+            retryable = not write and (status == 429 or status == 0 or status >= 500)
             if retryable and attempt < _MAX_RETRIES:
                 delay = _retry_delay(resp, attempt)
                 if time.monotonic() - started + delay < _CALL_BUDGET_SECONDS:
@@ -161,11 +213,41 @@ class SyncroClient:
                     await asyncio.sleep(delay)
                     continue
             if error is not None:
+                if write:
+                    raise _write_error(0, sent=not isinstance(exc, _NOT_SENT)) from exc
                 raise error
             assert resp is not None
-            if resp.status_code >= 400:
-                raise SyncroError(resp.status_code, _error_message(resp, path))
+            code = resp.status_code
+            if write:
+                if code == 429:
+                    raise SyncroError(429, "Not carried out: Syncro is rate limiting. Wait a moment, then send it again.", write=True)
+                if code >= 500 or code in (408, 425) or 300 <= code < 400:  # a redirect is never taken as confirmation
+                    raise _write_error(code, detail=_error_message(resp, path) if code >= 400 else "redirect not followed")
+                if code >= 400:
+                    raise SyncroError(code, _error_message(resp, path), write=True)
+                if code == 204 and strict_write:
+                    return {"ok": True, "http_status": 204}
+                data = _parse_body(resp)
+                if strict_write and (data is None or (isinstance(data, dict) and set(data) == {"raw_response"})):
+                    raise _write_error(code, detail="empty or non-JSON answer")  # not a usable confirmation
+                return data
+            if 300 <= code < 400:
+                raise SyncroError(code, f"Syncro redirected the request (HTTP {code}); redirects are not followed.")
+            if code >= 400:
+                raise SyncroError(code, _error_message(resp, path))
             return _parse_body(resp)
+
+
+def _multipart_files(parts: dict[str, Any]) -> list[tuple[str, Any]]:
+    """Multipart fields as httpx `files`: a {"filename", "content_base64" or "text", "content_type"} object is a file part."""
+    out: list[tuple[str, Any]] = []
+    for key, v in parts.items():
+        if isinstance(v, dict) and ("content_base64" in v or "text" in v):
+            raw = base64.b64decode(v["content_base64"], validate=True) if "content_base64" in v else str(v["text"]).encode()
+            out.append((key, (str(v.get("filename") or key), raw, str(v.get("content_type") or "application/octet-stream"))))
+        elif v is not None:
+            out.append((key, (None, str(v))))
+    return out
 
 
 def _param_value(value: Any) -> Any:
