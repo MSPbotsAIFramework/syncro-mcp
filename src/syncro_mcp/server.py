@@ -158,8 +158,8 @@ def create_mcp_server(settings: Settings | None = None, check_grant=None) -> Fas
     for module in (navigation, customers, tickets, assets, contacts, invoices):
         module.register(mcp, client_factory)
 
-    from .tools import generated
+    from .tools import generated, generated_guard, generated_shape
 
-    generated.register(mcp, client_factory, check_grant=check_grant)
+    generated.register(mcp, client_factory, check_grant=check_grant, guard=generated_guard.guard, shape=generated_shape.shape)
 
     return mcp

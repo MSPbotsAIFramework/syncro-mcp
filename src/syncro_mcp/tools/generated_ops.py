@@ -1,5 +1,254 @@
-"""Generated from the vendor OpenAPI spec by t725 gen_tools.py. Do not edit by hand."""
+"""Generated from the vendor OpenAPI spec by t725 gen_tools.py, then reviewed. Do not edit by hand."""
 SPEC_VERSION = '1'
+# No live vendor account has called these tools yet; their descriptions say so. Set to False once they have been tested.
+UNTESTED = True
+# Response keys never returned, in answers of every tool: cost and purchase prices, card and bank data, passwords, tokens,
+# BitLocker recovery material, signatures. DROP_PATTERN also hides the value of a custom field whose name matches.
+DROP_FIELDS = ('price_cost', 'price_cost_cents', 'cost', 'cost_cents', 'hardwarecost', 'password', 'password_confirmation',
+               'recovery_password', 'recovery_keys', 'key_protectors', 'registration_token_gcm', 'credit_card_number', 'cvv',
+               'account_number', 'signature_data', 'api_key', 'token', 'session_token', 'access_token', 'secret')
+DROP_PATTERN = (r'(^|_)(password|passwd|passcode|secret|token|api_?key|credential|recovery_?(password|key)s?|price_?cost|cost(s|_cents|_rate)?|'
+                r'hourly_?rate|pay_?rate|bill_?rate|margin|wholesale_?cost|credit_?card|cvv|bank_?account|routing_?number)($|_)')
+# Operations left out on purpose: they return a secret in clear text.
+EXCLUDED = {'GET /customer_assets/{id}/bitlocker_recovery_keys/{recovery_key_id}': 'returns a BitLocker recovery password in clear text',
+ 'POST /otp_login': 'returns a session token in clear text'}
+# What a changing tool does and whether it can be undone.
+EFFECTS = {'syncro_delete_appointment_types_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it '
+                                       'as not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_appointments_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as '
+                                  'not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_canned_responses_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it '
+                                      'as not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_contacts_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                              'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_contracts_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                               'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_customers_customer_id_payment_profiles_id': 'Permanently deletes the saved payment method; the customer has to '
+                                                            'add it again. Not recoverable through the API.',
+ 'syncro_delete_customers_customer_id_phones_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, '
+                                                  'so treat it as not recoverable. Only run it when asked to delete that exact '
+                                                  'id.',
+ 'syncro_delete_customers_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                               'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_estimates_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                               'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_estimates_id_line_items_line_item_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore '
+                                                       'it, so treat it as not recoverable. Only run it when asked to delete '
+                                                       'that exact id.',
+ 'syncro_delete_invoices_id': 'Permanently deletes the invoice. Syncro answers 200 even when the delete is refused, so read the '
+                              'invoice afterwards to check. Not recoverable through the API.',
+ 'syncro_delete_invoices_id_line_items_line_item_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore '
+                                                      'it, so treat it as not recoverable. Only run it when asked to delete that '
+                                                      'exact id.',
+ 'syncro_delete_policy_folders_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as '
+                                    'not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_portal_users_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as '
+                                  'not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_products_id_delete_image': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so '
+                                           'treat it as not recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_products_product_id_product_skus_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore '
+                                                      'it, so treat it as not recoverable. Only run it when asked to delete that '
+                                                      'exact id.',
+ 'syncro_delete_rmm_alerts_id': 'Clears the alert (it leaves the alert list). A new alert is raised if the device reports the '
+                                'problem again; the cleared one cannot be restored.',
+ 'syncro_delete_schedules_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                               'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_schedules_id_line_items_schedule_line_item_id': 'Permanently deletes it from Syncro. Syncro has no public call '
+                                                                'to restore it, so treat it as not recoverable. Only run it when '
+                                                                'asked to delete that exact id.',
+ 'syncro_delete_tickets_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                             'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_delete_tickets_ticket_id_worksheet_results_id': 'Permanently deletes it from Syncro. Syncro has no public call to '
+                                                         'restore it, so treat it as not recoverable. Only run it when asked to '
+                                                         'delete that exact id.',
+ 'syncro_delete_wiki_pages_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as not '
+                                'recoverable. Only run it when asked to delete that exact id.',
+ 'syncro_patch_canned_responses_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                     'previous values are not kept by this tool (read the record first if you may need them '
+                                     'back).',
+ 'syncro_patch_ticket_timers_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                  'previous values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_post_appointment_types': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the '
+                                  'matching delete tool, where one exists).',
+ 'syncro_post_appointments': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the '
+                             'matching delete tool, where one exists).',
+ 'syncro_post_canned_responses': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the '
+                                 'matching delete tool, where one exists).',
+ 'syncro_post_contacts': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                         'delete tool, where one exists).',
+ 'syncro_post_contracts': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                          'delete tool, where one exists).',
+ 'syncro_post_customer_assets': 'Creates an asset (managed device record) for a customer.',
+ 'syncro_post_customers': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                          'delete tool, where one exists).',
+ 'syncro_post_customers_customer_id_payment_profiles': 'Stores a payment profile (saved payment method) for the customer.',
+ 'syncro_post_customers_customer_id_phones': 'Adds a new record; existing records are not touched. To undo it, delete the new '
+                                             'record (the matching delete tool, where one exists).',
+ 'syncro_post_estimates': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                          'delete tool, where one exists).',
+ 'syncro_post_estimates_id_convert_to_invoice': 'Creates a new invoice from the estimate. The estimate stays; delete the invoice '
+                                                '(syncro_delete_invoices_id) if it was a mistake.',
+ 'syncro_post_estimates_id_email': 'Emails the estimate to the customer now; an email cannot be recalled.',
+ 'syncro_post_estimates_id_line_items': 'Adds a new record; existing records are not touched. To undo it, delete the new record '
+                                        '(the matching delete tool, where one exists).',
+ 'syncro_post_estimates_id_print': 'Queues a print job for the estimate; nothing in the record changes. A queued print cannot be '
+                                   'recalled by this tool.',
+ 'syncro_post_invoices': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                         'delete tool, where one exists).',
+ 'syncro_post_invoices_id_convert_to_draft': 'Turns a published invoice back into a draft. Syncro refuses it after a payment was '
+                                             'applied or the invoice was posted to accounting.',
+ 'syncro_post_invoices_id_email': 'Emails the invoice to the customer now; an email cannot be recalled.',
+ 'syncro_post_invoices_id_line_items': 'Adds a new record; existing records are not touched. To undo it, delete the new record '
+                                       '(the matching delete tool, where one exists).',
+ 'syncro_post_invoices_id_print': 'Queues a print job for the invoice; nothing in the record changes. A queued print cannot be '
+                                  'recalled by this tool.',
+ 'syncro_post_invoices_id_publish': 'Turns a draft invoice into a published one, which can make it visible and billable to the '
+                                    'customer. syncro_post_invoices_id_convert_to_draft reverts it unless a payment was applied.',
+ 'syncro_post_leads': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                      'delete tool, where one exists).',
+ 'syncro_post_new_ticket_forms_id_process_form': 'Creates a ticket (and possibly a customer or appointment) the way the public '
+                                                 'ticket form does. Delete the created records to undo.',
+ 'syncro_post_payments': 'Records a payment against a customer or invoice and may charge a card. Money movement: Syncro has no '
+                         'public call to reverse it; refunds are made in Syncro. Only run it when asked, with the exact amount '
+                         'and invoice.',
+ 'syncro_post_policy_folders': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the '
+                               'matching delete tool, where one exists).',
+ 'syncro_post_portal_users': 'Creates a customer portal login; the password is only sent to Syncro and never returned.',
+ 'syncro_post_portal_users_create_invitation': 'Emails the portal user an invitation to the customer portal now; an email cannot '
+                                               'be recalled.',
+ 'syncro_post_products': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                         'delete tool, where one exists).',
+ 'syncro_post_products_id_add_images': 'Adds an image to the product. Remove it with syncro_delete_products_id_delete_image.',
+ 'syncro_post_products_product_id_product_serials': 'Adds a new record; existing records are not touched. To undo it, delete the '
+                                                    'new record (the matching delete tool, where one exists).',
+ 'syncro_post_products_product_id_product_serials_attach_t_ed7900': 'Attaches the serial numbers to an invoice, estimate or '
+                                                                    'ticket line item.',
+ 'syncro_post_products_product_id_product_skus': 'Adds a new record; existing records are not touched. To undo it, delete the '
+                                                 'new record (the matching delete tool, where one exists).',
+ 'syncro_post_purchase_orders': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the '
+                                'matching delete tool, where one exists).',
+ 'syncro_post_purchase_orders_id_attachments': 'Adds a file to the purchase order; a duplicate of a file already attached is '
+                                               'refused. There is no public call to remove it; remove it in the Syncro web app.',
+ 'syncro_post_purchase_orders_id_create_po_line_item': 'Adds a new record; existing records are not touched. To undo it, delete '
+                                                       'the new record (the matching delete tool, where one exists).',
+ 'syncro_post_purchase_orders_id_receive': 'Marks purchase order lines as received and adds the quantity to inventory. Syncro '
+                                           'has no public call to un-receive; correct stock with '
+                                           'syncro_put_products_id_location_quantities.',
+ 'syncro_post_rmm_alerts': 'Raises a new RMM alert, which may start alert rules such as ticket creation or notification.',
+ 'syncro_post_rmm_alerts_id_mute': 'Mutes the alert for the given time; it unmutes itself when the time is over.',
+ 'syncro_post_rmm_public_scripts_asset_id_schedule': 'Schedules a script to run on the device. Once it runs it can change the '
+                                                     'device; Syncro has no public call to cancel a scheduled run, do that in '
+                                                     'the Syncro web app.',
+ 'syncro_post_schedules': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                          'delete tool, where one exists).',
+ 'syncro_post_schedules_id_add_line_item': 'Adds a new record; existing records are not touched. To undo it, delete the new '
+                                           'record (the matching delete tool, where one exists).',
+ 'syncro_post_schedules_id_line_items': 'Adds a new record; existing records are not touched. To undo it, delete the new record '
+                                        '(the matching delete tool, where one exists).',
+ 'syncro_post_schedules_id_remove_line_item': 'Removes the line item from the invoice schedule (deprecated alias of the DELETE '
+                                              'call). Not recoverable; add the line again to restore it.',
+ 'syncro_post_ticket_blueprints_id_apply': 'Creates a parent ticket and its child tickets for the customer. Delete each created '
+                                           'ticket with syncro_delete_tickets_id to undo.',
+ 'syncro_post_ticket_timers': 'Creates a timer that starts running now.',
+ 'syncro_post_ticket_timers_id_pause': 'Pauses the running timer; syncro_post_ticket_timers_id_start resumes it.',
+ 'syncro_post_ticket_timers_id_start': 'Starts or resumes the timer; time then counts toward billing. '
+                                       'syncro_post_ticket_timers_id_pause or stop ends it.',
+ 'syncro_post_ticket_timers_id_stop': 'Stops the timer, which may charge it when the account bills stopped timers automatically. '
+                                      'A stopped timer cannot be restarted.',
+ 'syncro_post_tickets': 'Creates a ticket; Syncro may email the customer or assigned technician (see the do_not_email field). '
+                        'Delete it with syncro_delete_tickets_id if it was a mistake.',
+ 'syncro_post_tickets_id_add_line_item': 'Adds a new record; existing records are not touched. To undo it, delete the new record '
+                                         '(the matching delete tool, where one exists).',
+ 'syncro_post_tickets_id_attach_file_url': 'Makes Syncro download the given file URLs and attach them to the ticket. Remove an '
+                                           'attachment with syncro_post_tickets_id_delete_attachment.',
+ 'syncro_post_tickets_id_charge_timer_entry': 'Charges the timer entry: turns its time into a billable line item on the ticket. '
+                                              'Remove the line item with syncro_post_tickets_id_remove_line_item.',
+ 'syncro_post_tickets_id_comment': 'Adds a comment to the ticket. Unless do_not_email is true (or hidden is true) the customer '
+                                   'is emailed, which cannot be recalled. A comment cannot be deleted through the API.',
+ 'syncro_post_tickets_id_delete_attachment': 'Permanently deletes the attachment from the ticket. Not recoverable through the '
+                                             'API.',
+ 'syncro_post_tickets_id_delete_timer_entry': 'Permanently deletes the timer entry (logged time) from the ticket. Not '
+                                              'recoverable through the API.',
+ 'syncro_post_tickets_id_print': 'Queues a print job for the ticket; nothing in the record changes. A queued print cannot be '
+                                 'recalled by this tool.',
+ 'syncro_post_tickets_id_remove_line_item': 'Removes the line item from the ticket. Not recoverable; add the line again with '
+                                            'syncro_post_tickets_id_add_line_item.',
+ 'syncro_post_tickets_id_timer_entry': 'Adds a new record; existing records are not touched. To undo it, delete the new record '
+                                       '(the matching delete tool, where one exists).',
+ 'syncro_post_tickets_ticket_id_worksheet_results': 'Adds a new record; existing records are not touched. To undo it, delete the '
+                                                    'new record (the matching delete tool, where one exists).',
+ 'syncro_post_user_devices': 'Registers a mobile device (push registration) for a user.',
+ 'syncro_post_vendors': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                        'delete tool, where one exists).',
+ 'syncro_post_wiki_pages': 'Adds a new record; existing records are not touched. To undo it, delete the new record (the matching '
+                           'delete tool, where one exists).',
+ 'syncro_put_appointment_types_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                    'previous values are not kept by this tool (read the record first if you may need them '
+                                    'back).',
+ 'syncro_put_appointments_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                               'previous values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_contacts_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                           'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_contracts_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                            'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_customer_assets_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                  'previous values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_customers_customer_id_payment_profiles_id': 'Changes the saved payment method in place.',
+ 'syncro_put_customers_customer_id_phones_id': 'Changes the existing record in place; fields you do not send are left as they '
+                                               'are, and the previous values are not kept by this tool (read the record first if '
+                                               'you may need them back).',
+ 'syncro_put_customers_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                            'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_estimates_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                            'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_estimates_id_line_items_line_item_id': 'Changes the existing record in place; fields you do not send are left as '
+                                                    'they are, and the previous values are not kept by this tool (read the '
+                                                    'record first if you may need them back).',
+ 'syncro_put_invoices_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                           'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_invoices_id_line_items_line_item_id': 'Changes the existing record in place; fields you do not send are left as '
+                                                   'they are, and the previous values are not kept by this tool (read the record '
+                                                   'first if you may need them back).',
+ 'syncro_put_leads_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                        'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_policy_folders_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                 'previous values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_portal_users_id': 'Changes the portal user in place, including the login password if one is sent. The old password '
+                               'is not kept.',
+ 'syncro_put_products_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                           'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_products_id_location_quantities': 'Sets the stock quantity of the product at a location, replacing the previous '
+                                               'number (not kept by this tool).',
+ 'syncro_put_products_product_id_product_serials_id': 'Changes the existing record in place; fields you do not send are left as '
+                                                      'they are, and the previous values are not kept by this tool (read the '
+                                                      'record first if you may need them back).',
+ 'syncro_put_products_product_id_product_skus_id': 'Changes the existing record in place; fields you do not send are left as '
+                                                   'they are, and the previous values are not kept by this tool (read the record '
+                                                   'first if you may need them back).',
+ 'syncro_put_purchase_orders_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                                  'previous values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_schedules_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                            'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_schedules_id_line_items_schedule_line_item_id': 'Changes the existing record in place; fields you do not send are '
+                                                             'left as they are, and the previous values are not kept by this '
+                                                             'tool (read the record first if you may need them back).',
+ 'syncro_put_tickets_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                          'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_tickets_id_update_line_item': 'Changes the existing record in place; fields you do not send are left as they are, '
+                                           'and the previous values are not kept by this tool (read the record first if you may '
+                                           'need them back).',
+ 'syncro_put_tickets_id_update_timer_entry': 'Changes the existing record in place; fields you do not send are left as they are, '
+                                             'and the previous values are not kept by this tool (read the record first if you '
+                                             'may need them back).',
+ 'syncro_put_tickets_ticket_id_worksheet_results_id': 'Changes the existing record in place; fields you do not send are left as '
+                                                      'they are, and the previous values are not kept by this tool (read the '
+                                                      'record first if you may need them back).',
+ 'syncro_put_timelogs': 'Changes the time log entry in place (the previous values are not kept by this tool).',
+ 'syncro_put_user_devices_id': 'Changes the device registration in place.',
+ 'syncro_put_vendors_id': 'Changes the existing record in place; fields you do not send are left as they are, and the previous '
+                          'values are not kept by this tool (read the record first if you may need them back).',
+ 'syncro_put_wiki_pages_id': 'Changes the existing record in place; fields you do not send are left as they are, and the '
+                             'previous values are not kept by this tool (read the record first if you may need them back).'}
 OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/appointment_types',
@@ -121,8 +370,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: all_day, appointment_duration, appointment_type_id, customer_id, description, do_not_email, '
-                   'email_customer, end_at, location, start_at*, summary*, ticket_id, user_id, user_ids (* = required)',
+           'desc': 'JSON object with fields: all_day, appointment_duration, appointment_type_id, customer_id, description, '
+                   'do_not_email, email_customer, end_at, location, start_at*, summary*, ticket_id, user_id, user_ids (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_appointments_id',
@@ -157,8 +407,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: all_day, appointment_duration, appointment_type_id, customer_id, description, email_customer, '
-                   'end_at, location, start_at*, summary, ticket_id, user_id, user_ids (* = required)',
+           'desc': 'JSON object with fields: all_day, appointment_duration, appointment_type_id, customer_id, description, '
+                   'email_customer, end_at, location, start_at*, summary, ticket_id, user_id, user_ids (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_appointments_id',
@@ -181,8 +431,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets',
   'cls': 'restricted_read',
-  'summary': 'Returns a paginated list of Assets. Required permission: Assets - List/Search Single-Customer Users can only access own '
-             'assets.',
+  'summary': 'Returns a paginated list of Assets. Required permission: Assets - List/Search Single-Customer Users can only '
+             'access own assets.',
   'params': [{'py': 'sort',
               'wire': 'sort',
               'loc': 'query',
@@ -247,14 +497,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: asset_serial, asset_type_id, asset_type_name, customer_id, name*, properties (* = required)',
+           'desc': 'JSON object with fields: asset_serial, asset_type_id, asset_type_name, customer_id, name*, properties (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_customer_assets_chat_information_by_ids',
   'method': 'GET',
   'path': '/customer_assets/chat_information_by_ids',
   'cls': 'restricted_read',
-  'summary': 'Retrieves Assets by ID. Required permission: Assets - List/Search Single-Customer Users can only access own assets.',
+  'summary': 'Retrieves Assets by ID. Required permission: Assets - List/Search Single-Customer Users can only access own '
+             'assets.',
   'params': [{'py': 'ids',
               'wire': 'ids',
               'loc': 'query',
@@ -270,7 +522,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/{id}',
   'cls': 'restricted_read',
-  'summary': 'Retrieves an Asset by ID. Required permission: Assets - View Details Single-Customer Users can only access own assets.',
+  'summary': 'Retrieves an Asset by ID. Required permission: Assets - View Details Single-Customer Users can only access own '
+             'assets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -286,9 +539,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/customer_assets/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Asset by ID. Required permission: Assets - Edit Updating only policy_folder_id requires Assets - Edit '
-             'Policy ($). Updating policy_folder_id with other asset fields requires both Assets - Edit and Assets - Edit Policy ($). '
-             'Single-Customer Users can only access own assets.',
+  'summary': 'Updates an existing Asset by ID. Required permission: Assets - Edit Updating only policy_folder_id requires Assets '
+             '- Edit Policy ($). Updating policy_folder_id with other asset fields requires both Assets - Edit and Assets - Edit '
+             'Policy ($). Single-Customer Users can only access own assets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -308,8 +561,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/assets_by_contact/{contact_id}',
   'cls': 'restricted_read',
-  'summary': 'Returns a list of Assets for a specific contact. Required permission: Assets - List/Search Returns a list of assets '
-             'associated with a specific contact ID.',
+  'summary': 'Returns a list of Assets for a specific contact. Required permission: Assets - List/Search Returns a list of '
+             'assets associated with a specific contact ID.',
   'params': [{'py': 'contact_id',
               'wire': 'contact_id',
               'loc': 'path',
@@ -334,8 +587,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/{id}/patches',
   'cls': 'read',
-  'summary': 'Retrieves Windows patch data for an Asset. Required permission: Assets - List/Search Single-Customer Users can only access '
-             'own assets.',
+  'summary': 'Retrieves Windows patch data for an Asset. Required permission: Assets - List/Search Single-Customer Users can '
+             'only access own assets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -351,9 +604,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/{id}/installed_applications',
   'cls': 'read',
-  'summary': 'Retrieves installed applications for an Asset. Required permission: Assets - List/Search Single-Customer Users can only '
-             'access own assets. Returns a paginated list of software installed on the asset. The `installed_at` date falls back to '
-             '`created_at` when no explicit installation date is recorded.',
+  'summary': 'Retrieves installed applications for an Asset. Required permission: Assets - List/Search Single-Customer Users can '
+             'only access own assets. Returns a paginated list of software installed on the asset. The `installed_at` date falls '
+             'back to `created_at` when no explicit installation date is recorded.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -387,9 +640,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/{id}/local_administrators',
   'cls': 'restricted_read',
-  'summary': 'Retrieves the local administrators of an Asset. Required permission: Assets - View Details Single-Customer Users can only '
-             "access own assets. Returns the members of the device's local Administrators group, as shown on the asset's System Info tab. "
-             '`account_name` is `null` when the agent could not resolve the SID to a name; `uid` is always the SID.',
+  'summary': 'Retrieves the local administrators of an Asset. Required permission: Assets - View Details Single-Customer Users '
+             "can only access own assets. Returns the members of the device's local Administrators group, as shown on the "
+             "asset's System Info tab. `account_name` is `null` when the agent could not resolve the SID to a name; `uid` is "
+             'always the SID.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -405,10 +659,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customer_assets/{id}/bitlocker',
   'cls': 'restricted_read',
-  'summary': 'Retrieves the BitLocker and TPM state of an Asset. Required permission: Assets - View Details Single-Customer Users can only '
-             "access own assets. Returns the BitLocker & TPM card from the asset's System Info tab. Recovery passwords are never part of "
-             'this response: each volume lists `recovery_keys` as references (`id`, `key`), and a password is read one at a time from '
-             '`/customer_assets/{id}/bitlocker_recovery_…',
+  'summary': 'Retrieves the BitLocker and TPM state of an Asset. Required permission: Assets - View Details Single-Customer '
+             "Users can only access own assets. Returns the BitLocker & TPM card from the asset's System Info tab. Recovery "
+             'passwords are never part of this response: each volume lists `recovery_keys` as references (`id`, `key`), and a '
+             'password is read one at a time from `/customer_assets/{id}/bitlocker_recovery_…',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -418,34 +672,6 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': 'Asset ID'}],
-  'body': None,
-  'oid': ''},
- {'name': 'syncro_get_customer_assets_id_bitlocker_recovery_keys_re_de4877',
-  'method': 'GET',
-  'path': '/customer_assets/{id}/bitlocker_recovery_keys/{recovery_key_id}',
-  'cls': 'restricted_read',
-  'summary': 'Reveals one BitLocker recovery password of an Asset. Required permission: Assets - View BitLocker Recovery Key '
-             'Single-Customer Users can only access own assets. This permission is separate from the rest of the asset API: grant it to a '
-             'token deliberately. It is the same permission that gates the reveal button on the asset page. Every call is audited exactly '
-             "as a reveal on the website is: an entry on the asset'…",
-  'params': [{'py': 'id',
-              'wire': 'id',
-              'loc': 'path',
-              'req': True,
-              'type': 'integer',
-              'item': None,
-              'enum': None,
-              'csv': False,
-              'desc': 'Asset ID'},
-             {'py': 'recovery_key_id',
-              'wire': 'recovery_key_id',
-              'loc': 'path',
-              'req': True,
-              'type': 'integer',
-              'item': None,
-              'enum': None,
-              'csv': False,
-              'desc': 'Recovery key ID: the `id` of an entry in `recovery_keys` from the bitlocker endpoint'}],
   'body': None,
   'oid': ''},
  {'name': 'syncro_get_callerid',
@@ -539,8 +765,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/canned_responses/settings',
   'cls': 'read',
-  'summary': 'Returns the settings for Canned Responses. Required permission: Ticket Canned Responses - Manage Single-Customer Users can '
-             'only access own canned responses.',
+  'summary': 'Returns the settings for Canned Responses. Required permission: Ticket Canned Responses - Manage Single-Customer '
+             'Users can only access own canned responses.',
   'params': [],
   'body': None,
   'oid': ''},
@@ -548,8 +774,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/contacts',
   'cls': 'restricted_read',
-  'summary': 'Returns a paginated list of Contacts. Required permission: Customers - View Detail Single-Customer Users can only access own '
-             'contacts.',
+  'summary': 'Returns a paginated list of Contacts. Required permission: Customers - View Detail Single-Customer Users can only '
+             'access own contacts.',
   'params': [{'py': 'customer_id',
               'wire': 'customer_id',
               'loc': 'query',
@@ -578,15 +804,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: address1, address2, city, customer_id*, email, enable_portal_user, extension, mobile, name, '
-                   'notes, phone, state, zip (* = required)',
+           'desc': 'JSON object with fields: address1, address2, city, customer_id*, email, enable_portal_user, extension, '
+                   'mobile, name, notes, phone, state, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_contacts_id',
   'method': 'GET',
   'path': '/contacts/{id}',
   'cls': 'restricted_read',
-  'summary': 'Retrieves a Contact by ID. Required permission: Customers - View Detail Single-Customer Users can only access own contacts.',
+  'summary': 'Retrieves a Contact by ID. Required permission: Customers - View Detail Single-Customer Users can only access own '
+             'contacts.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -602,7 +829,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/contacts/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Contact. Required permission: Customers - Edit Single-Customer Users can only access own contacts.',
+  'summary': 'Updates an existing Contact. Required permission: Customers - Edit Single-Customer Users can only access own '
+             'contacts.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -614,8 +842,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: address1, address2, city, customer_id, email, enable_portal_user, extension, mobile, name*, '
-                   'notes, phone, state, title, zip (* = required)',
+           'desc': 'JSON object with fields: address1, address2, city, customer_id, email, enable_portal_user, extension, '
+                   'mobile, name*, notes, phone, state, title, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_contacts_id',
@@ -638,10 +866,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/contracts',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Contracts. Required permission: Contracts - List/Search Every contract in the list carries the '
-             'same covered-item fields as `GET /contracts/{id}`. Covered items are part of the contract payload: * '
-             '`product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or `discount_percentage`) '
-             'and their block-list status (`blacklisted`, meanin…',
+  'summary': 'Returns a paginated list of Contracts. Required permission: Contracts - List/Search Every contract in the list '
+             'carries the same covered-item fields as `GET /contracts/{id}`. Covered items are part of the contract payload: * '
+             '`product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or '
+             '`discount_percentage`) and their block-list status (`blacklisted`, meanin…',
   'params': [{'py': 'page',
               'wire': 'page',
               'loc': 'query',
@@ -657,26 +885,26 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/contracts',
   'cls': 'write',
-  'summary': 'Creates a Contract. Required permission: Contracts - Edit A complete contract — top-level attributes, covered items with '
-             'their contracted rates, the block-list and the non-billable products — is created in this one call. Covered items are part '
-             'of the contract payload: * `product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` '
-             'or `discou…',
+  'summary': 'Creates a Contract. Required permission: Contracts - Edit A complete contract — top-level attributes, covered '
+             'items with their contracted rates, the block-list and the non-billable products — is created in this one call. '
+             'Covered items are part of the contract payload: * `product_price_overrides` — the covered products with their '
+             'contracted rate (`price_retail_cents` or `discou…',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: apply_to_all, contract_amount, customer_id*, description, end_date, likelihood, name, '
-                   'non_billable_product_ids, primary_contact, product_price_overrides, sla_id, start_date, status, tag_list (* = '
-                   'required)',
+           'desc': 'JSON object with fields: apply_to_all, contract_amount, customer_id*, description, end_date, likelihood, '
+                   'name, non_billable_product_ids, primary_contact, product_price_overrides, sla_id, start_date, status, '
+                   'tag_list (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_contracts_id',
   'method': 'GET',
   'path': '/contracts/{id}',
   'cls': 'read',
-  'summary': 'Retrieves a Contract by ID. Required permission: Contracts - Edit Covered items are part of the contract payload: * '
-             '`product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or `discount_percentage`) '
-             'and their block-list status (`blacklisted`, meaning the product is billed separately from the contract). * '
-             '`non_billable_product_ids` — products co…',
+  'summary': 'Retrieves a Contract by ID. Required permission: Contracts - Edit Covered items are part of the contract payload: '
+             '* `product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or '
+             '`discount_percentage`) and their block-list status (`blacklisted`, meaning the product is billed separately from '
+             'the contract). * `non_billable_product_ids` — products co…',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -692,10 +920,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/contracts/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Contract by ID. Required permission: Contracts - Edit Covered items are part of the contract payload: * '
-             '`product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or `discount_percentage`) '
-             'and their block-list status (`blacklisted`, meaning the product is billed separately from the contract). * '
-             '`non_billable_product_ids` — products co…',
+  'summary': 'Updates an existing Contract by ID. Required permission: Contracts - Edit Covered items are part of the contract '
+             'payload: * `product_price_overrides` — the covered products with their contracted rate (`price_retail_cents` or '
+             '`discount_percentage`) and their block-list status (`blacklisted`, meaning the product is billed separately from '
+             'the contract). * `non_billable_product_ids` — products co…',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -707,9 +935,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: apply_to_all, contract_amount, customer_id*, description, end_date, likelihood, name, '
-                   'non_billable_product_ids, primary_contact, product_price_overrides, sla_id, start_date, status, tag_list (* = '
-                   'required)',
+           'desc': 'JSON object with fields: apply_to_all, contract_amount, customer_id*, description, end_date, likelihood, '
+                   'name, non_billable_product_ids, primary_contact, product_price_overrides, sla_id, start_date, status, '
+                   'tag_list (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_contracts_id',
@@ -732,8 +960,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customers',
   'cls': 'restricted_read',
-  'summary': 'Returns a paginated list of customers. Required permission: Customers - List/Search Single-Customer Users can only access '
-             'own customer (self).',
+  'summary': 'Returns a paginated list of customers. Required permission: Customers - List/Search Single-Customer Users can only '
+             'access own customer (self).',
   'params': [{'py': 'sort',
               'wire': 'sort',
               'loc': 'query',
@@ -836,15 +1064,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
            'req': False,
            'desc': 'JSON object with fields: address, address_2, business_name, city, consent, email, firstname, get_billing, '
                    'get_marketing, get_reports, get_sms, invoice_cc_emails, invoice_term_id, lastname, mobile, no_email, notes, '
-                   'notification_email, opt_out, phone, properties, ref_customer_id, referred_by, state, tax_rate_id, zip (* = required)',
+                   'notification_email, opt_out, phone, properties, ref_customer_id, referred_by, state, tax_rate_id, zip (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_customers_id',
   'method': 'GET',
   'path': '/customers/{id}',
   'cls': 'restricted_read',
-  'summary': 'Retrieves a Customer by ID. Required permission: Customers - View Detail Single-Customer Users can only access own customer '
-             '(self).',
+  'summary': 'Retrieves a Customer by ID. Required permission: Customers - View Detail Single-Customer Users can only access own '
+             'customer (self).',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -860,8 +1089,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/customers/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Customer by ID. Required permission: Customers - Edit Single-Customer Users can only access own customer '
-             '(self).',
+  'summary': 'Updates an existing Customer by ID. Required permission: Customers - Edit Single-Customer Users can only access '
+             'own customer (self).',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -875,7 +1104,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
            'req': False,
            'desc': 'JSON object with fields: address, address_2, business_name, city, consent, email, firstname, get_billing, '
                    'get_marketing, get_reports, get_sms, invoice_cc_emails, invoice_term_id, lastname, mobile, no_email, notes, '
-                   'notification_email, opt_out, phone, properties, ref_customer_id, referred_by, state, tax_rate_id, zip (* = required)',
+                   'notification_email, opt_out, phone, properties, ref_customer_id, referred_by, state, tax_rate_id, zip (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_customers_id',
@@ -898,7 +1128,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customers/latest',
   'cls': 'read',
-  'summary': 'Returns latest Customer. Required permission: Customers - Edit Single-Customer Users can only access own customer (self).',
+  'summary': 'Returns latest Customer. Required permission: Customers - Edit Single-Customer Users can only access own customer '
+             '(self).',
   'params': [],
   'body': None,
   'oid': ''},
@@ -1032,7 +1263,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: customer_id, date, location_id, name, note, number, status, ticket_id (* = required)',
+           'desc': 'JSON object with fields: customer_id, date, location_id, name, note, number, status, ticket_id (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_estimates_id',
@@ -1099,8 +1331,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: cost, discount_percent, item, name, position, price, product_category, product_id, quantity, '
-                   'tax_note, tax_rate_id, taxable, upc_code, user_id (* = required)',
+           'desc': 'JSON object with fields: cost, discount_percent, item, name, position, price, product_category, product_id, '
+                   'quantity, tax_note, tax_rate_id, taxable, upc_code, user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_estimates_id_convert_to_invoice',
@@ -1144,8 +1376,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: cost, discount_percent, item, name, position, price, product_category, product_id, quantity, '
-                   'tax_note, tax_rate_id, taxable, upc_code, user_id (* = required)',
+           'desc': 'JSON object with fields: cost, discount_percent, item, name, position, price, product_category, product_id, '
+                   'quantity, tax_note, tax_rate_id, taxable, upc_code, user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_estimates_id_line_items_line_item_id',
@@ -1239,13 +1471,14 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'path': '/invoices',
   'cls': 'write',
   'summary': 'Creates an Invoice. Required permission: Invoices - Create `subtotal`, `total`, `tax`, `balance_due`, `is_paid`, '
-             '`verified_paid`, `tech_marked_paid`, `pdf_url`, `customer_business_then_name` and `hardwarecost` are computed from the line '
-             'items and payments. They are returned on every response but ignored in a request; this endpoint has never accepted them.',
+             '`verified_paid`, `tech_marked_paid`, `pdf_url`, `customer_business_then_name` and `hardwarecost` are computed from '
+             'the line items and payments. They are returned on every response but ignored in a request; this endpoint has never '
+             'accepted them.',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: created_at, customer_id*, date*, date_received, due_date, employee, line_items, location_id, '
-                   'name, note, number*, paid, po_number, ticket_id, took_payment, updated_at (* = required)',
+           'desc': 'JSON object with fields: created_at, customer_id*, date*, date_received, due_date, employee, line_items, '
+                   'location_id, name, note, number*, paid, po_number, ticket_id, took_payment, updated_at (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_invoices_id',
@@ -1280,8 +1513,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': 'ID of Invoice to update'}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: created_at, customer_id, date, date_received, due_date, employee, location_id, name, note, '
-                   'number, po_number, ticket_id, took_payment, updated_at (* = required)',
+           'desc': 'JSON object with fields: created_at, customer_id, date, date_received, due_date, employee, location_id, '
+                   'name, note, number, po_number, ticket_id, took_payment, updated_at (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_invoices_id',
@@ -1304,8 +1537,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/invoices/{id}/line_items/{line_item_id}',
   'cls': 'write',
-  'summary': "Updates an a line item of an invoice by ID. This updates an existing Invoice's line item, all parameters overwrite existing "
-             'params',
+  'summary': "Updates an a line item of an invoice by ID. This updates an existing Invoice's line item, all parameters overwrite "
+             'existing params',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -1326,7 +1559,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': 'ID of line item to update'}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: cost, discount_dollars, item, line_discount_percent, name, price, taxable (* = required)',
+           'desc': 'JSON object with fields: cost, discount_dollars, item, line_discount_percent, name, price, taxable (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_invoices_id_line_items_line_item_id',
@@ -1370,15 +1604,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': 'ID of Invoice to update'}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: cost, discount_dollars, item, line_discount_percent, location_id, name, price, product_id, '
-                   'quantity, taxable, upc_code (* = required)',
+           'desc': 'JSON object with fields: cost, discount_dollars, item, line_discount_percent, location_id, name, price, '
+                   'product_id, quantity, taxable, upc_code (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_invoices_id_ticket',
   'method': 'GET',
   'path': '/invoices/{id}/ticket',
   'cls': 'read',
-  'summary': 'Returns the associated ticket for an invoice. Required permissions: "Invoices - View Details" and "Tickets - View Details"',
+  'summary': 'Returns the associated ticket for an invoice. Required permissions: "Invoices - View Details" and "Tickets - View '
+             'Details"',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -1442,8 +1677,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/invoices/{id}/convert_to_draft',
   'cls': 'write',
-  'summary': 'Converts a published invoice back to a draft. Returned when a payment has been applied, the invoice has been posted to an '
-             'accounting provider, or the invoice is a refund.',
+  'summary': 'Converts a published invoice back to a draft. Returned when a payment has been applied, the invoice has been '
+             'posted to an accounting provider, or the invoice is a refund.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -1502,8 +1737,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': 'string',
               'enum': None,
               'csv': False,
-              'desc': 'Array of statuses. Possible values are "New", "Lead", "First Contact", "Opportunity", "Prospect", "Waiting on '
-                      'Client", "In Negotiation", "Pending", "Won", "Lost".'},
+              'desc': 'Array of statuses. Possible values are "New", "Lead", "First Contact", "Opportunity", "Prospect", '
+                      '"Waiting on Client", "In Negotiation", "Pending", "Won", "Lost".'},
              {'py': 'status_list',
               'wire': 'status_list',
               'loc': 'query',
@@ -1568,11 +1803,12 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: address, appointment_time, appointment_type_id, business_name, city, contact_id, converted, '
-                   'customer_id, customer_purchase_id, disabled, email, first_name, from_check_in, hidden_notes, last_name, likelihood, '
-                   'location_id, mailbox_id, message_read, mobile, opportunity_amount_dollars, opportunity_start_date, phone, properties, '
-                   'signature_data, signature_date, signature_name, state, status, ticket_description, ticket_id, ticket_problem_type, '
-                   'ticket_properties, ticket_subject, ticket_type_id, user_id, zip (* = required)',
+           'desc': 'JSON object with fields: address, appointment_time, appointment_type_id, business_name, city, contact_id, '
+                   'converted, customer_id, customer_purchase_id, disabled, email, first_name, from_check_in, hidden_notes, '
+                   'last_name, likelihood, location_id, mailbox_id, message_read, mobile, opportunity_amount_dollars, '
+                   'opportunity_start_date, phone, properties, signature_data, signature_date, signature_name, state, status, '
+                   'ticket_description, ticket_id, ticket_problem_type, ticket_properties, ticket_subject, ticket_type_id, '
+                   'user_id, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_leads_id',
@@ -1607,11 +1843,12 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: address, appointment_time, appointment_type_id, business_name, city, contact_id, converted, '
-                   'customer_id, customer_purchase_id, disabled, email, first_name, from_check_in, hidden_notes, last_name, likelihood, '
-                   'location_id, mailbox_id, message_read, mobile, opportunity_amount_dollars, opportunity_start_date, phone, properties, '
-                   'signature_data, signature_date, signature_name, state, status, ticket_description, ticket_id, ticket_problem_type, '
-                   'ticket_properties, ticket_subject, ticket_type_id, user_id, zip (* = required)',
+           'desc': 'JSON object with fields: address, appointment_time, appointment_type_id, business_name, city, contact_id, '
+                   'converted, customer_id, customer_purchase_id, disabled, email, first_name, from_check_in, hidden_notes, '
+                   'last_name, likelihood, location_id, mailbox_id, message_read, mobile, opportunity_amount_dollars, '
+                   'opportunity_start_date, phone, properties, signature_data, signature_date, signature_name, state, status, '
+                   'ticket_description, ticket_id, ticket_problem_type, ticket_properties, ticket_subject, ticket_type_id, '
+                   'user_id, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_line_items',
@@ -1791,7 +2028,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: expiration, last_four (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: expiration, last_four (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_customers_customer_id_payment_profiles_id',
   'method': 'DELETE',
@@ -1851,9 +2091,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: address_city, address_street, address_zip, amount_cents, apply_payments, credit_card_number, '
-                   'customer_id, cvv, date_month, date_year, firstname, invoice_id, invoice_number, lastname, payment_method, ref_num, '
-                   'register_id, signature_data, signature_date, signature_name (* = required)',
+           'desc': 'JSON object with fields: address_city, address_street, address_zip, amount_cents, apply_payments, '
+                   'credit_card_number, customer_id, cvv, date_month, date_year, firstname, invoice_id, invoice_number, '
+                   'lastname, payment_method, ref_num, register_id, signature_data, signature_date, signature_name (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_payments_id',
@@ -1876,7 +2117,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/customers/{customer_id}/phones',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Phones. Required permission: Customers - View Detail Single-Customer Users can only access own.',
+  'summary': 'Returns a paginated list of Phones. Required permission: Customers - View Detail Single-Customer Users can only '
+             'access own.',
   'params': [{'py': 'customer_id',
               'wire': 'customer_id',
               'loc': 'path',
@@ -2098,8 +2340,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: contact_id, customer_id, email, password, password_confirmation, portal_group_id (* = '
-                   'required)',
+           'desc': 'JSON object with fields: contact_id, customer_id, email, password, password_confirmation, portal_group_id (* '
+                   '= required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_put_portal_users_id',
@@ -2118,8 +2360,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: contact_id, customer_id, email, password, password_confirmation, portal_group_id (* = '
-                   'required)',
+           'desc': 'JSON object with fields: contact_id, customer_id, email, password, password_confirmation, portal_group_id (* '
+                   '= required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_portal_users_id',
@@ -2224,15 +2466,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: condition, notes, price_cost_cents, price_retail_cents, serial_number (* = required)',
+           'desc': 'JSON object with fields: condition, notes, price_cost_cents, price_retail_cents, serial_number (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_products_product_id_product_serials_attach_t_ed7900',
   'method': 'POST',
   'path': '/products/{product_id}/product_serials/attach_to_line_item',
   'cls': 'write',
-  'summary': 'Adds Product Serials to a Line Item. Required permission: Products - List/Search Additional permissions required depending '
-             'on "record_type": - LineItem: "Invoices - Edit" or "Estimates - Edit" - TicketLineItem: Tickets - Edit',
+  'summary': 'Adds Product Serials to a Line Item. Required permission: Products - List/Search Additional permissions required '
+             'depending on "record_type": - LineItem: "Invoices - Edit" or "Estimates - Edit" - TicketLineItem: Tickets - Edit',
   'params': [{'py': 'product_id',
               'wire': 'product_id',
               'loc': 'path',
@@ -2277,7 +2520,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: value, vendor_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: value, vendor_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_put_products_product_id_product_skus_id',
   'method': 'PUT',
@@ -2302,7 +2548,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: value, vendor_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: value, vendor_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_products_product_id_product_skus_id',
   'method': 'DELETE',
@@ -2425,10 +2674,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: category_ids, condition, description*, desired_stock_level, disabled, discount_percent, '
-                   'maintain_stock, name*, notes, physical_location, price_cost, price_retail, price_wholesale, product_category, '
-                   'product_skus_attributes, qb_item_id, quantity, reorder_at, serialized, sort_order, tax_rate_id, taxable, upc_code, '
-                   'vendor_ids, warranty, warranty_template_id (* = required)',
+           'desc': 'JSON object with fields: category_ids, condition, description*, desired_stock_level, disabled, '
+                   'discount_percent, maintain_stock, name*, notes, physical_location, price_cost, price_retail, '
+                   'price_wholesale, product_category, product_skus_attributes, qb_item_id, quantity, reorder_at, serialized, '
+                   'sort_order, tax_rate_id, taxable, upc_code, vendor_ids, warranty, warranty_template_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_products_id',
@@ -2463,10 +2712,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: category_ids, condition, description*, desired_stock_level, disabled, discount_percent, '
-                   'maintain_stock, name*, notes, physical_location, price_cost, price_retail, price_wholesale, product_category, '
-                   'product_skus_attributes, qb_item_id, quantity, reorder_at, serialized, sort_order, tax_rate_id, taxable, upc_code, '
-                   'vendor_ids, warranty, warranty_template_id (* = required)',
+           'desc': 'JSON object with fields: category_ids, condition, description*, desired_stock_level, disabled, '
+                   'discount_percent, maintain_stock, name*, notes, physical_location, price_cost, price_retail, '
+                   'price_wholesale, product_category, product_skus_attributes, qb_item_id, quantity, reorder_at, serialized, '
+                   'sort_order, tax_rate_id, taxable, upc_code, vendor_ids, warranty, warranty_template_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_products_barcode',
@@ -2577,8 +2826,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: delivery_tracking, discount_percent, due_date, expected_date, general_notes, location_id, '
-                   'order_date, other_cents, paid_date, shipping_cents, shipping_notes, user_id, vendor_id (* = required)',
+           'desc': 'JSON object with fields: delivery_tracking, discount_percent, due_date, expected_date, general_notes, '
+                   'location_id, order_date, other_cents, paid_date, shipping_cents, shipping_notes, user_id, vendor_id (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_purchase_orders_id',
@@ -2601,8 +2851,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/purchase_orders/{id}',
   'cls': 'write',
-  'summary': 'Updates a Purchase Order. Required permission: Purchase Orders - Edit Updates allowed fields on a Purchase Order. Only the '
-             'following fields may be modified: `status`, `general_notes`, `shipping_cents`, `delivery_tracking`, `vendor_id`.',
+  'summary': 'Updates a Purchase Order. Required permission: Purchase Orders - Edit Updates allowed fields on a Purchase Order. '
+             'Only the following fields may be modified: `status`, `general_notes`, `shipping_cents`, `delivery_tracking`, '
+             '`vendor_id`.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2650,13 +2901,17 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: product_id, quantity (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: product_id, quantity (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_rmm_public_scripts_asset_id_schedule',
   'method': 'POST',
   'path': '/rmm/public_scripts/{asset_id}/schedule',
   'cls': 'high_risk',
-  'summary': 'Schedules a Script on an Asset. Required permission: Scripts - Execute Single-Customer Users can only access own assets.',
+  'summary': 'Schedules a Script on an Asset. Required permission: Scripts - Execute Single-Customer Users can only access own '
+             'assets.',
   'params': [{'py': 'asset_id',
               'wire': 'asset_id',
               'loc': 'path',
@@ -2675,8 +2930,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/rmm_alerts',
   'cls': 'read',
-  'summary': 'Returns a paginated list of RMM Alerts. Required permission: RMM Alerts - List Single-Customer Users can only access own RMM '
-             'Alerts.',
+  'summary': 'Returns a paginated list of RMM Alerts. Required permission: RMM Alerts - List Single-Customer Users can only '
+             'access own RMM Alerts.',
   'params': [{'py': 'status',
               'wire': 'status',
               'loc': 'query',
@@ -2710,7 +2965,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/rmm_alerts',
   'cls': 'write',
-  'summary': 'Creates an RMM Alert. Required permission: RMM Alerts - Create Single-Customer Users can only access own RMM Alerts.',
+  'summary': 'Creates an RMM Alert. Required permission: RMM Alerts - Create Single-Customer Users can only access own RMM '
+             'Alerts.',
   'params': [],
   'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: rmm_alert (* = required)', 'ct': 'application/json'},
   'oid': ''},
@@ -2718,8 +2974,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/rmm_alerts/{id}/mute',
   'cls': 'write',
-  'summary': 'Mutes an RMM Alert by ID. Required permission: RMM Alerts - Clear/Manage Single-Customer Users can only access own RMM '
-             'Alerts.',
+  'summary': 'Mutes an RMM Alert by ID. Required permission: RMM Alerts - Clear/Manage Single-Customer Users can only access own '
+             'RMM Alerts.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2737,15 +2993,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': "Length of time to mute alert for. Accepted values: '1-hour', '1-day', '2-days', '1-week', '2-weeks', '1-month', "
-                      "'forever'"}],
+              'desc': "Length of time to mute alert for. Accepted values: '1-hour', '1-day', '2-days', '1-week', '2-weeks', "
+                      "'1-month', 'forever'"}],
   'body': None,
   'oid': ''},
  {'name': 'syncro_get_rmm_alerts_id',
   'method': 'GET',
   'path': '/rmm_alerts/{id}',
   'cls': 'read',
-  'summary': 'Retrieves an RMM Alert by ID. Required permission: RMM Alerts - List Single-Customer Users can only access own RMM Alerts.',
+  'summary': 'Retrieves an RMM Alert by ID. Required permission: RMM Alerts - List Single-Customer Users can only access own RMM '
+             'Alerts.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2761,8 +3018,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'DELETE',
   'path': '/rmm_alerts/{id}',
   'cls': 'high_risk',
-  'summary': 'Deletes/Clears an RMM Alert by ID. Required permission: RMM Alerts - Delete Single-Customer Users can only access own RMM '
-             'Alerts.',
+  'summary': 'Deletes/Clears an RMM Alert by ID. Required permission: RMM Alerts - Delete Single-Customer Users can only access '
+             'own RMM Alerts.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2803,19 +3060,20 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/schedules',
   'cls': 'write',
-  'summary': 'Creates an Invoice Schedule. Required permission: Recurring Invoices - New Accepts every settable field on a schedule, so a '
-             'schedule can be fully configured in one call. Add its line items afterwards with `POST /schedules/{id}/line_items`, or seed '
-             'them from an existing invoice by passing `invoice_id`. `id`, `account_id`, `created_at`, `updated_at` and `last_run` are '
-             'read-only. So are `…',
+  'summary': 'Creates an Invoice Schedule. Required permission: Recurring Invoices - New Accepts every settable field on a '
+             'schedule, so a schedule can be fully configured in one call. Add its line items afterwards with `POST '
+             '/schedules/{id}/line_items`, or seed them from an existing invoice by passing `invoice_id`. `id`, `account_id`, '
+             '`created_at`, `updated_at` and `last_run` are read-only. So are `…',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
            'desc': 'JSON object with fields: allow_blank_invoices, apply_credit, charge_mop, charge_on_due_date, contract_id, '
-                   'create_ticket_on_failed_billing, create_ticket_one_month_prior_to_end, customer_id*, email_customer, email_receipt, '
-                   'frequency*, generated_invoice_name, invoice_id, invoice_term_id, invoice_unbilled_ticket_charges, '
-                   'invoice_unbilled_ticket_statuses, keep_pricing_current, last_day_of_month, location_id, memo, name*, next_run*, '
-                   'paused, payment_id, period_mode_id, reset_prepay_hours, schedule_retry_card_on_failed_billing, snail_mail, source_id, '
-                   'template_id, unbilled_ticket_charge_order, user_id (* = required)',
+                   'create_ticket_on_failed_billing, create_ticket_one_month_prior_to_end, customer_id*, email_customer, '
+                   'email_receipt, frequency*, generated_invoice_name, invoice_id, invoice_term_id, '
+                   'invoice_unbilled_ticket_charges, invoice_unbilled_ticket_statuses, keep_pricing_current, last_day_of_month, '
+                   'location_id, memo, name*, next_run*, paused, payment_id, period_mode_id, reset_prepay_hours, '
+                   'schedule_retry_card_on_failed_billing, snail_mail, source_id, template_id, unbilled_ticket_charge_order, '
+                   'user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_schedules_id',
@@ -2838,10 +3096,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/schedules/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Invoice Schedule by ID. Required permission: Recurring Invoices - Edit Accepts the same fields as `POST '
-             '/schedules`. Only the fields you send are changed; omitted fields are left alone. Changing `customer_id` on a schedule that '
-             'already has a `contract_id` or a `payment_id` requires sending a matching one too, or an empty one to unlink — otherwise the '
-             'schedule would keep pointing a…',
+  'summary': 'Updates an existing Invoice Schedule by ID. Required permission: Recurring Invoices - Edit Accepts the same fields '
+             'as `POST /schedules`. Only the fields you send are changed; omitted fields are left alone. Changing `customer_id` '
+             'on a schedule that already has a `contract_id` or a `payment_id` requires sending a matching one too, or an empty '
+             'one to unlink — otherwise the schedule would keep pointing a…',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2854,11 +3112,12 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'body': {'kind': 'json',
            'req': False,
            'desc': 'JSON object with fields: allow_blank_invoices, apply_credit, charge_mop, charge_on_due_date, contract_id, '
-                   'create_ticket_on_failed_billing, create_ticket_one_month_prior_to_end, customer_id, email_customer, email_receipt, '
-                   'frequency, generated_invoice_name, invoice_id, invoice_term_id, invoice_unbilled_ticket_charges, '
-                   'invoice_unbilled_ticket_statuses, keep_pricing_current, last_day_of_month, location_id, memo, name, next_run, paused, '
-                   'payment_id, period_mode_id, reset_prepay_hours, schedule_retry_card_on_failed_billing, snail_mail, source_id, '
-                   'template_id, unbilled_ticket_charge_order, user_id (* = required)',
+                   'create_ticket_on_failed_billing, create_ticket_one_month_prior_to_end, customer_id, email_customer, '
+                   'email_receipt, frequency, generated_invoice_name, invoice_id, invoice_term_id, '
+                   'invoice_unbilled_ticket_charges, invoice_unbilled_ticket_statuses, keep_pricing_current, last_day_of_month, '
+                   'location_id, memo, name, next_run, paused, payment_id, period_mode_id, reset_prepay_hours, '
+                   'schedule_retry_card_on_failed_billing, snail_mail, source_id, template_id, unbilled_ticket_charge_order, '
+                   'user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_schedules_id',
@@ -2881,9 +3140,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/schedules/{id}/line_items',
   'cls': 'write',
-  'summary': 'Adds a Line Item to an Invoice Schedule. Required permission: Recurring Invoices - Edit A new line needs either a `name` or '
-             'a `product_id` to take one from. Most other fields only apply to one kind of line, chosen with `recurring_type_id`; the '
-             'descriptions say which. `POST /schedules/{id}/add_line_item` is an older alias for this endpoint and behaves identically.',
+  'summary': 'Adds a Line Item to an Invoice Schedule. Required permission: Recurring Invoices - Edit A new line needs either a '
+             '`name` or a `product_id` to take one from. Most other fields only apply to one kind of line, chosen with '
+             '`recurring_type_id`; the descriptions say which. `POST /schedules/{id}/add_line_item` is an older alias for this '
+             'endpoint and behaves identically.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2896,19 +3156,20 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'body': {'kind': 'json',
            'req': False,
            'desc': 'JSON object with fields: asset_type_id, bill_all_units, bill_nested_folders, bill_units_threshold, '
-                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, m365_unit_type, name, '
-                   'one_time_charge, policy_folder_id, position, price_cost, price_retail, product_category, product_id, quantity, '
-                   'recurring_type_id, retail_cents, saved_asset_search_id, syncro_backup_bill_after_licenses, '
-                   'syncro_backup_bill_after_storage, syncro_backup_bill_all, syncro_backup_billing_type, syncro_backup_credit_type, '
-                   'taxable, user_id, vendor_name, vendor_product_name (* = required)',
+                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, '
+                   'm365_unit_type, name, one_time_charge, policy_folder_id, position, price_cost, price_retail, '
+                   'product_category, product_id, quantity, recurring_type_id, retail_cents, saved_asset_search_id, '
+                   'syncro_backup_bill_after_licenses, syncro_backup_bill_after_storage, syncro_backup_bill_all, '
+                   'syncro_backup_billing_type, syncro_backup_credit_type, taxable, user_id, vendor_name, vendor_product_name (* '
+                   '= required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_put_schedules_id_line_items_schedule_line_item_id',
   'method': 'PUT',
   'path': '/schedules/{id}/line_items/{schedule_line_item_id}',
   'cls': 'write',
-  'summary': 'Updates a Line Item. Required permission: Recurring Invoices - Edit Accepts the same fields as adding one. Only the fields '
-             'you send are changed.',
+  'summary': 'Updates a Line Item. Required permission: Recurring Invoices - Edit Accepts the same fields as adding one. Only '
+             'the fields you send are changed.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2930,11 +3191,12 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'body': {'kind': 'json',
            'req': False,
            'desc': 'JSON object with fields: asset_type_id, bill_all_units, bill_nested_folders, bill_units_threshold, '
-                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, m365_unit_type, name, '
-                   'one_time_charge, policy_folder_id, position, price_cost, price_retail, product_category, product_id, quantity, '
-                   'recurring_type_id, retail_cents, saved_asset_search_id, syncro_backup_bill_after_licenses, '
-                   'syncro_backup_bill_after_storage, syncro_backup_bill_all, syncro_backup_billing_type, syncro_backup_credit_type, '
-                   'taxable, user_id, vendor_name, vendor_product_name (* = required)',
+                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, '
+                   'm365_unit_type, name, one_time_charge, policy_folder_id, position, price_cost, price_retail, '
+                   'product_category, product_id, quantity, recurring_type_id, retail_cents, saved_asset_search_id, '
+                   'syncro_backup_bill_after_licenses, syncro_backup_bill_after_storage, syncro_backup_bill_all, '
+                   'syncro_backup_billing_type, syncro_backup_credit_type, taxable, user_id, vendor_name, vendor_product_name (* '
+                   '= required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_schedules_id_line_items_schedule_line_item_id',
@@ -2967,9 +3229,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/schedules/{id}/add_line_item',
   'cls': 'write',
-  'summary': 'Adds a Line Item to an Invoice Schedule (deprecated). Required permission: Recurring Invoices - Edit **Deprecated.** '
-             'Identical to `POST /schedules/{id}/line_items`, which matches the Invoice and Estimate APIs. Kept for existing integrations; '
-             'use the nested route instead.',
+  'summary': 'Adds a Line Item to an Invoice Schedule (deprecated). Required permission: Recurring Invoices - Edit '
+             '**Deprecated.** Identical to `POST /schedules/{id}/line_items`, which matches the Invoice and Estimate APIs. Kept '
+             'for existing integrations; use the nested route instead.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -2982,20 +3244,21 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'body': {'kind': 'json',
            'req': False,
            'desc': 'JSON object with fields: asset_type_id, bill_all_units, bill_nested_folders, bill_units_threshold, '
-                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, m365_unit_type, name, '
-                   'one_time_charge, policy_folder_id, position, price_cost, price_retail, product_category, product_id, quantity, '
-                   'recurring_type_id, retail_cents, saved_asset_search_id, syncro_backup_bill_after_licenses, '
-                   'syncro_backup_bill_after_storage, syncro_backup_bill_all, syncro_backup_billing_type, syncro_backup_credit_type, '
-                   'taxable, user_id, vendor_name, vendor_product_name (* = required)',
+                   'contact_field_answer_id, contact_field_type_id, cost_cents, description, include_zero_charge, '
+                   'm365_unit_type, name, one_time_charge, policy_folder_id, position, price_cost, price_retail, '
+                   'product_category, product_id, quantity, recurring_type_id, retail_cents, saved_asset_search_id, '
+                   'syncro_backup_bill_after_licenses, syncro_backup_bill_after_storage, syncro_backup_bill_all, '
+                   'syncro_backup_billing_type, syncro_backup_credit_type, taxable, user_id, vendor_name, vendor_product_name (* '
+                   '= required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_schedules_id_remove_line_item',
   'method': 'POST',
   'path': '/schedules/{id}/remove_line_item',
   'cls': 'high_risk',
-  'summary': 'Removes a Line Item from an Invoice Schedule (deprecated). Required permission: Recurring Invoices - Edit **Deprecated.** '
-             'Identical to `DELETE /schedules/{id}/line_items/{schedule_line_item_id}`, which matches the Invoice and Estimate APIs. Kept '
-             'for existing integrations; use the nested route instead.',
+  'summary': 'Removes a Line Item from an Invoice Schedule (deprecated). Required permission: Recurring Invoices - Edit '
+             '**Deprecated.** Identical to `DELETE /schedules/{id}/line_items/{schedule_line_item_id}`, which matches the '
+             'Invoice and Estimate APIs. Kept for existing integrations; use the nested route instead.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3011,10 +3274,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/search',
   'cls': 'restricted_read',
-  'summary': 'Search all the things. Additional permissions required depending on search results type: - Customer, Contact, Asset: '
-             '"Customers - List/Search" - Lead: Leads - List/Search - Invoice: Invoices - List/Search - Estimate: Estimates - List/Search '
-             '- Ticket: Tickets - List/Search - Product: Products - List/Search - Purchase Order, Vendor: Purchase Orders - List/Search - '
-             'Report: Reports -…',
+  'summary': 'Search all the things. Additional permissions required depending on search results type: - Customer, Contact, '
+             'Asset: "Customers - List/Search" - Lead: Leads - List/Search - Invoice: Invoices - List/Search - Estimate: '
+             'Estimates - List/Search - Ticket: Tickets - List/Search - Product: Products - List/Search - Purchase Order, '
+             'Vendor: Purchase Orders - List/Search - Report: Reports -…',
   'params': [{'py': 'query',
               'wire': 'query',
               'loc': 'query',
@@ -3054,9 +3317,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/ticket_blueprints/{id}/apply',
   'cls': 'write',
-  'summary': 'Creates tickets from a Blueprint. Required permission: Ticket Blueprints - Create Ticket From Blueprint Creates a parent '
-             'ticket and child tickets from the blueprint, assigned to the given customer. Returns the parent ticket ID and array of child '
-             'ticket IDs.',
+  'summary': 'Creates tickets from a Blueprint. Required permission: Ticket Blueprints - Create Ticket From Blueprint Creates a '
+             'parent ticket and child tickets from the blueprint, assigned to the given customer. Returns the parent ticket ID '
+             'and array of child ticket IDs.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3066,14 +3329,17 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': 'Blueprint ID'}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: customer_id* (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: customer_id* (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_ticket_blueprints',
   'method': 'GET',
   'path': '/ticket_blueprints',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Ticket Blueprints. Required permission: Ticket Blueprints - Manage Returns only blueprints '
-             'available for ticket creation (hidden_for_ticket_creation: false).',
+  'summary': 'Returns a paginated list of Ticket Blueprints. Required permission: Ticket Blueprints - Manage Returns only '
+             'blueprints available for ticket creation (hidden_for_ticket_creation: false).',
   'params': [{'py': 'page',
               'wire': 'page',
               'loc': 'query',
@@ -3161,8 +3427,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': ['non-billable', 'unbilled', 'billed', 'invoiced'],
               'csv': False,
-              'desc': 'Filters Ticket Timers by derived billing status. Allowed values: non-billable, unbilled, billed, invoiced. Unknown '
-                      'values are ignored.'},
+              'desc': 'Filters Ticket Timers by derived billing status. Allowed values: non-billable, unbilled, billed, '
+                      'invoiced. Unknown values are ignored.'},
              {'py': 'page',
               'wire': 'page',
               'loc': 'query',
@@ -3178,10 +3444,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/ticket_timers',
   'cls': 'write',
-  'summary': 'Creates a Ticket Timer that starts running. Required permission: Ticket Timers - Overview Creates a Ticket Timer that starts '
-             'directly in status_running (start_time is set to now, end_time is left unset). The timer always belongs to the authenticated '
-             'technician — any client-supplied user_id is ignored. A technician holds at most one active timer per ticket. If they already '
-             'have a running or paused tim…',
+  'summary': 'Creates a Ticket Timer that starts running. Required permission: Ticket Timers - Overview Creates a Ticket Timer '
+             'that starts directly in status_running (start_time is set to now, end_time is left unset). The timer always '
+             'belongs to the authenticated technician — any client-supplied user_id is ignored. A technician holds at most one '
+             'active timer per ticket. If they already have a running or paused tim…',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
@@ -3208,8 +3474,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/ticket_timers/{id}/start',
   'cls': 'write',
-  'summary': 'Starts (or resumes a paused) Ticket Timer. Required permission: Ticket Timers - Overview Starts a Ticket Timer that has '
-             'never been started, or resumes a paused one. Returns a 422 if the timer is already running or has been stopped.',
+  'summary': 'Starts (or resumes a paused) Ticket Timer. Required permission: Ticket Timers - Overview Starts a Ticket Timer '
+             'that has never been started, or resumes a paused one. Returns a 422 if the timer is already running or has been '
+             'stopped.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3225,8 +3492,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/ticket_timers/{id}/pause',
   'cls': 'write',
-  'summary': 'Pauses a running Ticket Timer. Required permission: Ticket Timers - Overview Pauses a running Ticket Timer. Returns a 422 if '
-             'the timer is not currently running.',
+  'summary': 'Pauses a running Ticket Timer. Required permission: Ticket Timers - Overview Pauses a running Ticket Timer. '
+             'Returns a 422 if the timer is not currently running.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3242,9 +3509,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/ticket_timers/{id}/stop',
   'cls': 'write',
-  'summary': 'Stops a running or paused Ticket Timer. Required permission: Ticket Timers - Overview Stops a running or paused Ticket '
-             'Timer. Returns a 422 if the timer is already stopped. If the account has `ticket_timer_charge_by_default` enabled, this also '
-             'creates the ticket line item for the charged time.',
+  'summary': 'Stops a running or paused Ticket Timer. Required permission: Ticket Timers - Overview Stops a running or paused '
+             'Ticket Timer. Returns a 422 if the timer is already stopped. If the account has `ticket_timer_charge_by_default` '
+             'enabled, this also creates the ticket line item for the charged time.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3260,8 +3527,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/tickets',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Tickets. Required permission: Tickets - List/Search Single-Customer Users can only access own '
-             'tickets.',
+  'summary': 'Returns a paginated list of Tickets. Required permission: Tickets - List/Search Single-Customer Users can only '
+             'access own tickets.',
   'params': [{'py': 'customer_id',
               'wire': 'customer_id',
               'loc': 'query',
@@ -3324,8 +3591,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': 'Any Ticket with status equal to the parameter. Examples "New", "In Progress", "Resolved", "Invoiced", "Waiting for '
-                      'Parts", "Waiting on Customer", "Scheduled", "Customer Reply", "Not Closed".'},
+              'desc': 'Any Ticket with status equal to the parameter. Examples "New", "In Progress", "Resolved", "Invoiced", '
+                      '"Waiting for Parts", "Waiting on Customer", "Scheduled", "Customer Reply", "Not Closed".'},
              {'py': 'query',
               'wire': 'query',
               'loc': 'query',
@@ -3379,8 +3646,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': "Returns comments in the specified format. Allowed values: 'plaintext', 'richtext', 'original'. Defaults to "
-                      "'plaintext'."},
+              'desc': "Returns comments in the specified format. Allowed values: 'plaintext', 'richtext', 'original'. Defaults "
+                      "to 'plaintext'."},
              {'py': 'all_comments',
               'wire': 'all_comments',
               'loc': 'query',
@@ -3389,8 +3656,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': '(DEPRICATED PARAM) When set to true, includes all ticket comments in the resposne, when set to false, only the '
-                      'initial comment is returned. Defaults to true. In near future(31 Mar, 2026) params will…'},
+              'desc': '(DEPRICATED PARAM) When set to true, includes all ticket comments in the resposne, when set to false, '
+                      'only the initial comment is returned. Defaults to true. In near future(31 Mar, 2026) params will…'},
              {'py': 'asset_name',
               'wire': 'asset_name',
               'loc': 'query',
@@ -3399,8 +3666,9 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': 'Returns only Tickets linked (via assets) to assets whose name matches the provided value (case-insensitive partial '
-                      'match). Optional. Combine with `customer_id` to scope the asset search to a single c…'},
+              'desc': 'Returns only Tickets linked (via assets) to assets whose name matches the provided value '
+                      '(case-insensitive partial match). Optional. Combine with `customer_id` to scope the asset search to a '
+                      'single c…'},
              {'py': 'asset_serial',
               'wire': 'asset_serial',
               'loc': 'query',
@@ -3409,8 +3677,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': 'Returns only Tickets linked (via assets) to assets whose serial number is exactly the provided value (exact match). '
-                      'Optional. Combine with `asset_name` to AND both filters against the same asset matc…'},
+              'desc': 'Returns only Tickets linked (via assets) to assets whose serial number is exactly the provided value '
+                      '(exact match). Optional. Combine with `asset_name` to AND both filters against the same asset matc…'},
              {'py': 'parent_id',
               'wire': 'parent_id',
               'loc': 'query',
@@ -3426,23 +3694,24 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/tickets',
   'cls': 'write',
-  'summary': 'Creates a Ticket. Required permission: Tickets - Create Sending `parent_id` additionally requires: Ticket Parent-Child - '
-             'Edit. Requests that send it without that permission, or on an account without parent/child tickets enabled, are rejected '
-             'with 403. Single-Customer Users can only access own tickets.',
+  'summary': 'Creates a Ticket. Required permission: Tickets - Create Sending `parent_id` additionally requires: Ticket '
+             'Parent-Child - Edit. Requests that send it without that permission, or on an account without parent/child tickets '
+             'enabled, are rejected with 403. Single-Customer Users can only access own tickets.',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: asset_ids, comments_attributes, contact_id, customer_id, due_date, end_at, location_id, '
-                   'number, outtake_form_data, outtake_form_date, outtake_form_name, parent_id, priority, problem_type, properties, '
-                   'signature_data, signature_name, sla_id, start_at, status, subject, ticket_type_id, user_id (* = required)',
+           'desc': 'JSON object with fields: asset_ids, comments_attributes, contact_id, customer_id, due_date, end_at, '
+                   'location_id, number, outtake_form_data, outtake_form_date, outtake_form_name, parent_id, priority, '
+                   'problem_type, properties, signature_data, signature_name, sla_id, start_at, status, subject, ticket_type_id, '
+                   'user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_tickets_id',
   'method': 'GET',
   'path': '/tickets/{id}',
   'cls': 'read',
-  'summary': 'Retrieves a Ticket by ID. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' Details '
-             '(assigned to them)" Single-Customer Users can only access own tickets.',
+  'summary': 'Retrieves a Ticket by ID. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
+             'Details (assigned to them)" Single-Customer Users can only access own tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3458,10 +3727,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/tickets/{id}',
   'cls': 'write',
-  'summary': 'Updates an existing Ticket by ID. Required permission: Tickets - Edit Sending `parent_id` additionally requires: Ticket '
-             'Parent-Child - Edit. Requests that send it without that permission, or on an account without parent/child tickets enabled, '
-             'are rejected with 403. Send an empty `parent_id` to unlink the Ticket from its parent. Single-Customer Users can only access '
-             'own tickets.',
+  'summary': 'Updates an existing Ticket by ID. Required permission: Tickets - Edit Sending `parent_id` additionally requires: '
+             'Ticket Parent-Child - Edit. Requests that send it without that permission, or on an account without parent/child '
+             'tickets enabled, are rejected with 403. Send an empty `parent_id` to unlink the Ticket from its parent. '
+             'Single-Customer Users can only access own tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3473,9 +3742,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: asset_ids, comments_attributes, contact_id, customer_id, due_date, end_at, location_id, '
-                   'number, outtake_form_data, outtake_form_date, outtake_form_name, parent_id, priority, problem_type, properties, '
-                   'signature_data, signature_name, sla_id, start_at, status, subject, ticket_type_id, user_id (* = required)',
+           'desc': 'JSON object with fields: asset_ids, comments_attributes, contact_id, customer_id, due_date, end_at, '
+                   'location_id, number, outtake_form_data, outtake_form_date, outtake_form_name, parent_id, priority, '
+                   'problem_type, properties, signature_data, signature_name, sla_id, start_at, status, subject, ticket_type_id, '
+                   'user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_tickets_id',
@@ -3506,7 +3776,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/tickets/{id}/print',
   'cls': 'write',
-  'summary': 'Prints a Ticket by ID. Required permission: Tickets - View Details Single-Customer Users can only access own tickets.',
+  'summary': 'Prints a Ticket by ID. Required permission: Tickets - View Details Single-Customer Users can only access own '
+             'tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3522,8 +3793,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/tickets/{id}/comments',
   'cls': 'read',
-  'summary': 'Returns Comments for a Ticket. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' Details '
-             '(assigned to them)" Single-Customer Users can only access comments for their own tickets.',
+  'summary': 'Returns Comments for a Ticket. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
+             'Details (assigned to them)" Single-Customer Users can only access comments for their own tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3595,8 +3866,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': 'Returns provided page of results, each page contains 10 comments by default, default can be changed by setting the '
-                      "'per_page' parameter"},
+              'desc': 'Returns provided page of results, each page contains 10 comments by default, default can be changed by '
+                      "setting the 'per_page' parameter"},
              {'py': 'per_page',
               'wire': 'per_page',
               'loc': 'query',
@@ -3614,8 +3885,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'item': None,
               'enum': None,
               'csv': False,
-              'desc': "Returns comments in the specified format. Allowed values: 'plaintext', 'richtext', 'original'. Defaults to "
-                      "'plaintext'."}],
+              'desc': "Returns comments in the specified format. Allowed values: 'plaintext', 'richtext', 'original'. Defaults "
+                      "to 'plaintext'."}],
   'body': None,
   'oid': ''},
  {'name': 'syncro_post_tickets_id_comment',
@@ -3672,8 +3943,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: description, name, price_cost, price_retail, product_id, quantity, taxable, upc_code (* = '
-                   'required)',
+           'desc': 'JSON object with fields: description, name, price_cost, price_retail, product_id, quantity, taxable, '
+                   'upc_code (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_tickets_id_attach_file_url',
@@ -3706,13 +3977,17 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: ticket_line_item_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: ticket_line_item_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_put_tickets_id_update_line_item',
   'method': 'PUT',
   'path': '/tickets/{id}/update_line_item',
   'cls': 'write',
-  'summary': 'Updates an existing Ticket Line Item. Required permission: Tickets - Edit Single-Customer Users can only access own tickets.',
+  'summary': 'Updates an existing Ticket Line Item. Required permission: Tickets - Edit Single-Customer Users can only access '
+             'own tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3732,7 +4007,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/tickets/{id}/delete_attachment',
   'cls': 'high_risk',
-  'summary': 'Deletes a Ticket Attachment. Required permission: Tickets - Edit Single-Customer Users can only access own tickets.',
+  'summary': 'Deletes a Ticket Attachment. Required permission: Tickets - Edit Single-Customer Users can only access own '
+             'tickets.',
   'params': [{'py': 'id',
               'wire': 'id',
               'loc': 'path',
@@ -3742,7 +4018,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: attachment_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: attachment_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_tickets_id_delete_timer_entry',
   'method': 'POST',
@@ -3758,7 +4037,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: timer_entry_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: timer_entry_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_put_tickets_id_update_timer_entry',
   'method': 'PUT',
@@ -3776,8 +4058,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: billable_override, duration_minutes, notes, product_id, start_at, timer_entry_id, user_id (* '
-                   '= required)',
+           'desc': 'JSON object with fields: billable_override, duration_minutes, notes, product_id, start_at, timer_entry_id, '
+                   'user_id (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_post_tickets_id_charge_timer_entry',
@@ -3794,16 +4076,19 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'enum': None,
               'csv': False,
               'desc': ''}],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: timer_entry_id (* = required)', 'ct': 'application/json'},
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: timer_entry_id (* = required)',
+           'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_ticket_comments',
   'method': 'GET',
   'path': '/ticket_comments',
   'cls': 'read',
-  'summary': 'Returns a paginated flat list of comments across multiple tickets. Required permissions: "Tickets - View Details" or '
-             '"Tickets - View \'Their Ticket\' Details (assigned to them)" Returns a flat, paginated list of comments across multiple '
-             'tickets sorted by ticket_id ASC, created_at DESC. All comments for a given ticket are adjacent in the response, with the '
-             'newest comments first within each ticket. Comments can be scoped to sp…',
+  'summary': 'Returns a paginated flat list of comments across multiple tickets. Required permissions: "Tickets - View Details" '
+             'or "Tickets - View \'Their Ticket\' Details (assigned to them)" Returns a flat, paginated list of comments across '
+             'multiple tickets sorted by ticket_id ASC, created_at DESC. All comments for a given ticket are adjacent in the '
+             'response, with the newest comments first within each ticket. Comments can be scoped to sp…',
   'params': [{'py': 'ticket_search_id',
               'wire': 'ticket_search_id',
               'loc': 'query',
@@ -3945,8 +4230,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/timelogs',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Timelogs. Users with permission "Timelogs - Manage" may see timelogs for any/all users. '
-             'Otherwise, results scoped to current user.',
+  'summary': 'Returns a paginated list of Timelogs. Users with permission "Timelogs - Manage" may see timelogs for any/all '
+             'users. Otherwise, results scoped to current user.',
   'params': [{'py': 'user_id',
               'wire': 'user_id',
               'loc': 'query',
@@ -3962,8 +4247,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/timelogs',
   'cls': 'write',
-  'summary': 'Updates a Timelog. Users with permission "Timelogs - Manage" may see timelogs for any/all users. Otherwise, results scoped '
-             'to current user.',
+  'summary': 'Updates a Timelog. Users with permission "Timelogs - Manage" may see timelogs for any/all users. Otherwise, '
+             'results scoped to current user.',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
@@ -3974,8 +4259,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/timelogs/last',
   'cls': 'read',
-  'summary': 'Returns last Timelog. Users with permission "Timelogs - Manage" may see timelogs for any/all users. Otherwise, results '
-             'scoped to current user.',
+  'summary': 'Returns last Timelog. Users with permission "Timelogs - Manage" may see timelogs for any/all users. Otherwise, '
+             'results scoped to current user.',
   'params': [{'py': 'user_id',
               'wire': 'user_id',
               'loc': 'query',
@@ -3995,8 +4280,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: device_name, device_uuid, model, registration_token_gcm, screen_size, system_name (* = '
-                   'required)',
+           'desc': 'JSON object with fields: device_name, device_uuid, model, registration_token_gcm, screen_size, system_name '
+                   '(* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_user_devices_id',
@@ -4050,14 +4335,6 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': None,
   'oid': ''},
- {'name': 'syncro_post_otp_login',
-  'method': 'POST',
-  'path': '/otp_login',
-  'cls': 'high_risk',
-  'summary': 'Authorize a User with One Time Password',
-  'params': [],
-  'body': {'kind': 'json', 'req': False, 'desc': 'JSON object with fields: code (* = required)', 'ct': 'application/json'},
-  'oid': ''},
  {'name': 'syncro_get_users_id',
   'method': 'GET',
   'path': '/users/{id}',
@@ -4098,8 +4375,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'params': [],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: account_number, address, city, email, name, notes, phone, rep_first_name, rep_last_name, '
-                   'state, website, zip (* = required)',
+           'desc': 'JSON object with fields: account_number, address, city, email, name, notes, phone, rep_first_name, '
+                   'rep_last_name, state, website, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_vendors_id',
@@ -4134,14 +4411,14 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: account_number, address, city, email, name, notes, phone, rep_first_name, rep_last_name, '
-                   'state, website, zip (* = required)',
+           'desc': 'JSON object with fields: account_number, address, city, email, name, notes, phone, rep_first_name, '
+                   'rep_last_name, state, website, zip (* = required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_get_wiki_pages',
   'method': 'GET',
   'path': '/wiki_pages',
-  'cls': 'read',
+  'cls': 'restricted_read',
   'summary': 'Returns a paginated list of Wiki Pages. Required permission: Documentation - Allow Usage',
   'params': [{'py': 'page',
               'wire': 'page',
@@ -4168,7 +4445,7 @@ OPS = [{'name': 'syncro_get_appointment_types',
  {'name': 'syncro_get_wiki_pages_id',
   'method': 'GET',
   'path': '/wiki_pages/{id}',
-  'cls': 'read',
+  'cls': 'restricted_read',
   'summary': 'Retrieves a Wiki Page. Required permission: Documentation - Allow Usage',
   'params': [{'py': 'id',
               'wire': 'id',
@@ -4220,8 +4497,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/tickets/{ticket_id}/worksheet_results',
   'cls': 'read',
-  'summary': 'Returns a paginated list of Worksheet Results. Required permissions: "Tickets - View Details" or "Tickets - View \'Their '
-             'Ticket\' Details (assigned to them)" Single-Customer Users can only access own tickets.',
+  'summary': 'Returns a paginated list of Worksheet Results. Required permissions: "Tickets - View Details" or "Tickets - View '
+             '\'Their Ticket\' Details (assigned to them)" Single-Customer Users can only access own tickets.',
   'params': [{'py': 'ticket_id',
               'wire': 'ticket_id',
               'loc': 'path',
@@ -4246,8 +4523,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'POST',
   'path': '/tickets/{ticket_id}/worksheet_results',
   'cls': 'write',
-  'summary': 'Creates Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' Details '
-             '(assigned to them)" Single-Customer Users can only access own tickets.',
+  'summary': 'Creates Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
+             'Details (assigned to them)" Single-Customer Users can only access own tickets.',
   'params': [{'py': 'ticket_id',
               'wire': 'ticket_id',
               'loc': 'path',
@@ -4266,8 +4543,8 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'GET',
   'path': '/tickets/{ticket_id}/worksheet_results/{id}',
   'cls': 'read',
-  'summary': 'Retrieves a Worksheet Result by ID. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
-             'Details (assigned to them)" Single-Customer Users can only access own tickets.',
+  'summary': 'Retrieves a Worksheet Result by ID. Required permissions: "Tickets - View Details" or "Tickets - View \'Their '
+             'Ticket\' Details (assigned to them)" Single-Customer Users can only access own tickets.',
   'params': [{'py': 'ticket_id',
               'wire': 'ticket_id',
               'loc': 'path',
@@ -4292,10 +4569,10 @@ OPS = [{'name': 'syncro_get_appointment_types',
   'method': 'PUT',
   'path': '/tickets/{ticket_id}/worksheet_results/{id}',
   'cls': 'write',
-  'summary': 'Updates a Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' Details '
-             '(assigned to them)" Single-Customer Users can only access own tickets. The `answers` object accepts one or more field '
-             "updates. Each key should be the field's slug, and the value should be an object containing `value` (the new field value) and "
-             'optionally `user` (who made…',
+  'summary': 'Updates a Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
+             'Details (assigned to them)" Single-Customer Users can only access own tickets. The `answers` object accepts one or '
+             "more field updates. Each key should be the field's slug, and the value should be an object containing `value` (the "
+             'new field value) and optionally `user` (who made…',
   'params': [{'py': 'ticket_id',
               'wire': 'ticket_id',
               'loc': 'path',
@@ -4316,15 +4593,16 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'desc': ''}],
   'body': {'kind': 'json',
            'req': False,
-           'desc': 'JSON object with fields: answers, complete, public, required, title, user_id, worksheet_template_id (* = required)',
+           'desc': 'JSON object with fields: answers, complete, public, required, title, user_id, worksheet_template_id (* = '
+                   'required)',
            'ct': 'application/json'},
   'oid': ''},
  {'name': 'syncro_delete_tickets_ticket_id_worksheet_results_id',
   'method': 'DELETE',
   'path': '/tickets/{ticket_id}/worksheet_results/{id}',
   'cls': 'high_risk',
-  'summary': 'Deletes a Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' Details '
-             '(assigned to them)" Single-Customer Users can only access own tickets.',
+  'summary': 'Deletes a Worksheet Result. Required permissions: "Tickets - View Details" or "Tickets - View \'Their Ticket\' '
+             'Details (assigned to them)" Single-Customer Users can only access own tickets.',
   'params': [{'py': 'ticket_id',
               'wire': 'ticket_id',
               'loc': 'path',
@@ -4344,4 +4622,25 @@ OPS = [{'name': 'syncro_get_appointment_types',
               'csv': False,
               'desc': ''}],
   'body': None,
+  'oid': ''},
+ {'name': 'syncro_post_purchase_orders_id_attachments',
+  'method': 'POST',
+  'path': '/purchase_orders/{id}/attachments',
+  'cls': 'write',
+  'summary': 'Uploads an attachment to a Purchase Order. Required permission: Purchase Orders - Edit. The file type is checked '
+             'by content (JPEG, PNG, GIF, PDF, CSV, XLS, XLSX), at most 10 MB and 10 attachments per order.',
+  'params': [{'py': 'id',
+              'wire': 'id',
+              'loc': 'path',
+              'req': True,
+              'type': 'integer',
+              'item': None,
+              'enum': None,
+              'csv': False,
+              'desc': ''}],
+  'body': {'kind': 'multipart',
+           'req': True,
+           'desc': 'Object with "file" (required): {"filename": "po.pdf", "content_base64": "<base64 of the file>", '
+                   '"content_type": "application/pdf"}, and optional "name" (display name, defaults to the file name).',
+           'ct': 'multipart/form-data'},
   'oid': ''}]
