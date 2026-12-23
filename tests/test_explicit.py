@@ -63,7 +63,7 @@ def test_listed_only_with_the_header(rpc):
     after = tools(rpc("tools/list", headers=OPEN))
     assert before == original  # without the header the list is exactly what it was
     new = set(after) - set(before)
-    assert new == {op["name"] for op in OPS if op["cls"] == "read" and op["name"] not in original}
+    assert new == {op["name"] for op in OPS if op["name"] not in original}
     assert READ in new
     assert all(after[n]["_meta"][explicit.MARK] is True for n in new)
     assert {n: after[n] for n in before} == before  # the tools in use are listed exactly as before
@@ -83,11 +83,12 @@ def test_a_new_tool_runs_with_the_header(rpc):
 
 
 @pytest.mark.parametrize("cls", ["write", "high_risk", "restricted_read"])
-def test_the_header_does_not_open_writes_or_secrets(rpc, cls):
-    names = [op["name"] for op in OPS if op["cls"] == cls]
+def test_every_class_is_listed_only_with_the_header(rpc, cls):
+    names = {op["name"] for op in OPS if op["cls"] == cls}
     assert names
+    assert not names & set(tools(rpc("tools/list")))
     listed = tools(rpc("tools/list", headers=OPEN))
-    assert not set(names) & set(listed)
-    for name in names[:20]:
-        assert rpc("tools/call", {"name": name, "arguments": {"confirm": True}}, OPEN)["isError"]
+    assert names <= set(listed)
+    for name in sorted(names)[:20]:
+        assert rpc("tools/call", {"name": name, "arguments": {}})["isError"]
     assert not rpc.sent

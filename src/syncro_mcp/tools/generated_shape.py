@@ -13,12 +13,14 @@ def shape(op: dict, kw: dict, data: Any) -> str | None:
     meta = data.get("meta") if isinstance(data.get("meta"), dict) else {}
     total = meta.get("total_pages")
     page = meta.get("page") if isinstance(meta.get("page"), int) else (kw.get("page") or 1)
-    out = json.loads(G.render(data))
+    out = json.loads(G.render(data, frozenset(q['py'] for q in op['params'])))
     rows = [v for v in data.values() if isinstance(v, list)]
     cut = (out.get("truncated") is True and "partial" in out) or any(len(r) > G.MAX_ITEMS for r in rows)
     notes = []
     if cut and has_size:
         notes.append("This page was cut to fit. Repeat the same call with a smaller per_page (for example 25) to see every row.")
+    elif cut and has_page:
+        notes.append(f"This page was cut to fit. Narrow it with the filters; more rows may follow on page={page + 1 if isinstance(page, int) else 2}.")
     elif cut:
         notes.append("This page was cut to fit. Narrow it with the filters.")
     if has_page and isinstance(total, int) and isinstance(page, int) and page < total:

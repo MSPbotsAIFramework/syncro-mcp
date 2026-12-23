@@ -9,11 +9,16 @@ DROP_FIELDS = ('price_cost', 'price_cost_cents', 'cost', 'cost_cents', 'hardware
                'account_number', 'signature_data', 'api_key', 'token', 'session_token', 'access_token', 'secret')
 DROP_PATTERN = (r'(^|_)(password|passwd|passcode|secret|token|api_?key|credential|recovery_?(password|key)s?|price_?cost|cost(s|_cents|_rate)?|'
                 r'hourly_?rate|pay_?rate|bill_?rate|margin|wholesale_?cost|credit_?card|cvv|bank_?account|routing_?number)($|_)')
-# Operations left out on purpose: they return a secret in clear text.
-EXCLUDED = {'GET /customer_assets/{id}/bitlocker_recovery_keys/{recovery_key_id}': 'returns a BitLocker recovery password in clear text',
- 'POST /otp_login': 'returns a session token in clear text'}
+# Sent with every changing call: the client does not retry it and words the outcome.
+WRITE_KWARGS = {'strict_write': True}
+# Tools that return a secret in plain text on purpose (name -> what they return). Both are off unless the explicit-tools header is sent.
+SECRET_TOOLS = {'syncro_get_customer_assets_id_bitlocker_recovery_keys_re_de4877':
+                'Returns one BitLocker recovery password of the asset. Syncro audits every call as a reveal on the asset page.',
+                'syncro_post_otp_login': 'Returns a Syncro session token for the user whose one-time code is sent.'}
 # What a changing tool does and whether it can be undone.
-EFFECTS = {'syncro_delete_appointment_types_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it '
+EFFECTS = {'syncro_post_otp_login': 'Signs a user in with a one-time code and creates a Syncro session; nothing else is changed. The session '
+                                   'token is returned in the answer. A used code cannot be reused.',
+ 'syncro_delete_appointment_types_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it '
                                        'as not recoverable. Only run it when asked to delete that exact id.',
  'syncro_delete_appointments_id': 'Permanently deletes it from Syncro. Syncro has no public call to restore it, so treat it as '
                                   'not recoverable. Only run it when asked to delete that exact id.',
@@ -4643,4 +4648,44 @@ OPS = [{'name': 'syncro_get_appointment_types',
            'desc': 'Object with "file" (required): {"filename": "po.pdf", "content_base64": "<base64 of the file>", '
                    '"content_type": "application/pdf"}, and optional "name" (display name, defaults to the file name).',
            'ct': 'multipart/form-data'},
+  'oid': ''},
+ {'name': 'syncro_get_customer_assets_id_bitlocker_recovery_keys_re_de4877',
+  'method': 'GET',
+  'path': '/customer_assets/{id}/bitlocker_recovery_keys/{recovery_key_id}',
+  'cls': 'restricted_read',
+  'summary': 'Reveals one BitLocker recovery password of an Asset. Required permission: Assets - View BitLocker '
+             'Recovery Key Single-Customer Users can only access own assets. This permission is separate from the rest '
+             'of the asset API: grant it to a token deliberately. It is the same permission that gates the reveal '
+             'button on the asset page. Every call is audited exactly as a reveal on the website is: an entry on the '
+             "asset'…",
+  'params': [{'py': 'id',
+              'wire': 'id',
+              'loc': 'path',
+              'req': True,
+              'type': 'integer',
+              'item': None,
+              'enum': None,
+              'csv': False,
+              'desc': 'Asset ID'},
+             {'py': 'recovery_key_id',
+              'wire': 'recovery_key_id',
+              'loc': 'path',
+              'req': True,
+              'type': 'integer',
+              'item': None,
+              'enum': None,
+              'csv': False,
+              'desc': 'Recovery key ID: the `id` of an entry in `recovery_keys` from the bitlocker endpoint'}],
+  'body': None,
+  'oid': ''},
+ {'name': 'syncro_post_otp_login',
+  'method': 'POST',
+  'path': '/otp_login',
+  'cls': 'high_risk',
+  'summary': 'Authorize a User with One Time Password',
+  'params': [],
+  'body': {'kind': 'json',
+           'req': False,
+           'desc': 'JSON object with fields: code (* = required)',
+           'ct': 'application/json'},
   'oid': ''}]

@@ -10,7 +10,7 @@ from mcp.server.fastmcp import FastMCP
 from syncro_mcp.api_client import SyncroClient, SyncroCredentials
 from syncro_mcp.tools import generated as G
 from syncro_mcp.tools import generated_guard, generated_ops, generated_shape
-from syncro_mcp.tools.generated_ops import EFFECTS, EXCLUDED, OPS
+from syncro_mcp.tools.generated_ops import EFFECTS, OPS, SECRET_TOOLS
 
 BY = {o["name"]: o for o in OPS}
 ALL = ("read", "restricted_read", "write", "high_risk")
@@ -71,12 +71,13 @@ def args_for(name, **extra):
 
 # --- registration ---------------------------------------------------------------------------------------------
 
-def test_only_plain_reads_are_served_by_default():
-    assert G.SERVED == ("read",)
+def test_all_classes_are_served_behind_the_grant():
+    assert G.SERVED == ("read", "restricted_read", "write", "high_risk")
     app = FastMCP("t")
     G.register(app, lambda: None, check_grant=lambda n: True)
     names = {t.name for t in app._tool_manager.list_tools()}
-    assert names == {o["name"] for o in OPS if o["cls"] == "read"}
+    assert names == {o["name"] for o in OPS if o["cls"] in G.SERVED}
+    assert all(t.meta["requiresExplicitGrant"] is True for t in app._tool_manager.list_tools())
 
 
 def test_counts_and_exclusions():
@@ -84,8 +85,7 @@ def test_counts_and_exclusions():
 
     c = Counter(o["cls"] for o in OPS)
     assert c["write"] + c["high_risk"] > 100 and c["restricted_read"] > 20 and c["read"] > 40
-    assert all(not any(o["method"] == k.split()[0] and o["path"] == k.split()[1] for o in OPS) for k in EXCLUDED)
-    assert not any("otp_login" in o["path"] or "bitlocker_recovery_keys" in o["path"] for o in OPS)
+
     assert generated_ops.UNTESTED is True
 
 
@@ -107,8 +107,8 @@ def test_every_changing_tool_says_what_it_does_and_is_marked_untested():
 
 
 def test_every_operation_of_the_public_spec_has_a_place():
-    # 195 operations in https://api-docs.syncromsp.com/swagger.json: 193 tools plus the two excluded ones
-    assert len(OPS) + len(EXCLUDED) == 195
+    # 195 operations in https://api-docs.syncromsp.com/swagger.json: 195 tools, two of them return a secret on purpose
+    assert len(OPS) == 195
     assert any(o["path"] == "/purchase_orders/{id}/attachments" and o["body"]["kind"] == "multipart" for o in OPS)
 
 
@@ -310,3 +310,37 @@ def test_no_generated_tool_has_a_confirm_parameter():
     app, _ = make(lambda r: httpx.Response(200, json={}))
     for t in app._tool_manager.list_tools():
         assert "confirm" not in inspect.signature(t.fn).parameters
+
+
+# --- tools that return a secret in plain text -----------------------------------------------------------------
+
+KEY = "syncro_get_customer_assets_id_bitlocker_recovery_keys_re_de4877"
+OTP = "syncro_post_otp_login"
+PLAIN = {"recovery_password": "111111-222222-333333", "session_token": "tok-abc123", "password": "hunter2"}
+
+
+def test_secret_tools_are_registered_and_say_so_first():
+    assert set(SECRET_TOOLS) == {KEY, OTP}
+    app, _ = make(lambda r: httpx.Response(200, json={}))
+    tools = {t.name: t for t in app._tool_manager.list_tools()}
+    for n in SECRET_TOOLS:
+        assert tools[n].description.startswith("Returns a password / secret in plain text."), n
+        assert tools[n].meta["requiresExplicitGrant"] is True
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name", [KEY, OTP])
+async def test_a_secret_tool_returns_the_secret_and_nothing_else_does(name):
+    app, _ = make(lambda r: httpx.Response(200, json=PLAIN))
+    out = json.loads(await call(app, name, args_for(name)))
+    assert out["recovery_password"] == PLAIN["recovery_password"] and out["session_token"] == PLAIN["session_token"]
+    other = "syncro_get_customers_id"
+    out2 = await call(app, other, args_for(other))
+    assert not any(v in out2 for v in PLAIN.values())
+
+
+@pytest.mark.asyncio
+async def test_a_secret_tool_error_does_not_echo_the_secret():
+    app, _ = make(lambda r: httpx.Response(422, json={"message": "bad"}))
+    out = await call(app, OTP, args_for(OTP, body={"code": "123456"}))
+    assert "123456" not in out
